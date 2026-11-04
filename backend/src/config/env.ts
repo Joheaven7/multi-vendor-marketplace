@@ -19,6 +19,10 @@ const envSchema = z.object({
   ADMIN_EMAIL: z.preprocess(emptyToUndefined, z.email().optional()),
   ADMIN_PASSWORD: z.preprocess(emptyToUndefined, z.string().min(8).optional()),
 
+  // Lets the checkout page pick the outcome of a mock payment (success, failed, pending).
+  // When blank: allowed everywhere except production.
+  ALLOW_PAYMENT_SIMULATION: z.preprocess(emptyToUndefined, z.enum(["true", "false"]).optional()),
+
   CLOUDINARY_CLOUD_NAME: z.string().optional(),
   CLOUDINARY_API_KEY: z.string().optional(),
   CLOUDINARY_API_SECRET: z.string().optional(),

@@ -11,7 +11,7 @@ const shared = {
   standardHeaders: "draft-7" as const,
   legacyHeaders: false,
   message,
-  // Tests sign in dozens of times from one address.
+  // Tests sign in and pay dozens of times from one address.
   skip: () => env.NODE_ENV === "test",
 };
 
@@ -20,3 +20,6 @@ export const apiLimiter = rateLimit({ ...shared, limit: 500 });
 
 /** Strict limiter for login and register. */
 export const authLimiter = rateLimit({ ...shared, limit: 20 });
+
+/** Limits payment attempts per address. */
+export const checkoutLimiter = rateLimit({ ...shared, limit: 30 });

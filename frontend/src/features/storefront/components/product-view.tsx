@@ -6,7 +6,7 @@ import { PackageSearch } from "lucide-react";
 import { PageContainer } from "@/components/layout/page-container";
 import { Badge } from "@/components/ui/badge";
 import { Breadcrumb, type BreadcrumbItem } from "@/components/ui/breadcrumb";
-import { Button, buttonVariants } from "@/components/ui/button";
+import { buttonVariants } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ErrorState } from "@/components/ui/error-state";
 import { ImageGallery } from "@/components/ui/image-gallery";
@@ -14,8 +14,8 @@ import { Price } from "@/components/ui/price";
 import { QuantitySelector } from "@/components/ui/quantity-selector";
 import { Rating } from "@/components/ui/rating";
 import { ApiError } from "@/lib/api-client";
+import { AddToCartButton } from "@/features/cart/components/add-to-cart-button";
 import { cn } from "@/lib/utils";
-import { toast } from "@/store/toast-store";
 import { useProduct } from "../detail-hooks";
 import type { ProductDetail } from "../detail-types";
 import {
@@ -150,14 +150,14 @@ function ProductDetails({ product }: { product: ProductDetail }) {
               disabled={!canBuy}
               onChange={setQuantity}
             />
-            <Button
-              size="lg"
+            <AddToCartButton
               className="flex-1"
+              variantId={variant?.id}
+              quantity={safeQuantity}
               disabled={!canBuy}
-              onClick={() => toast.info("The cart arrives in the next build phase")}
-            >
-              {canBuy ? "Add to cart" : "Out of stock"}
-            </Button>
+              productName={product.name}
+              label={canBuy ? "Add to cart" : "Out of stock"}
+            />
           </div>
 
           <section className="mt-10" aria-labelledby="description-heading">

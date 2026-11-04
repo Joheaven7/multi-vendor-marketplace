@@ -21,6 +21,7 @@ import { Drawer } from "@/components/ui/drawer";
 import { Dropdown, type DropdownItem } from "@/components/ui/dropdown";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useCurrentUser, useLogout } from "@/features/auth/hooks";
+import { useCart } from "@/features/cart/hooks";
 import { usePublicCategories } from "@/features/products/hooks";
 import { publicNav } from "@/lib/site";
 import { CategoriesMenu } from "./categories-menu";
@@ -36,7 +37,8 @@ export function SiteHeader() {
   const { data: user, isLoading } = useCurrentUser();
   const { data: categories = [] } = usePublicCategories();
   const logout = useLogout();
-  const cartCount = 0; // Phase 5 reads this from the cart
+  const { data: cart } = useCart();
+  const cartCount = cart?.itemCount ?? 0;
 
   const handleLogout = async () => {
     await logout.mutateAsync().catch(() => undefined);

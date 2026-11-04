@@ -1,5 +1,6 @@
 import mongoose from "mongoose";
 import { afterAll, afterEach, beforeAll, beforeEach, inject } from "vitest";
+import { setPaymentProvider } from "../services/payments";
 import { setImageStorage } from "../services/storage";
 import { fakeStorage } from "./fake-storage";
 
@@ -9,10 +10,11 @@ beforeAll(async () => {
   await Promise.all(Object.values(mongoose.models).map((model) => model.init()));
 });
 
-// Tests never reach a real image provider.
+// Tests never reach a real image or payment provider.
 beforeEach(() => {
   fakeStorage.reset();
   setImageStorage(fakeStorage);
+  setPaymentProvider(undefined);
 });
 
 // Every test starts with empty collections.
