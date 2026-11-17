@@ -12,6 +12,7 @@
     "seed": "tsx src/scripts/seed.ts",
     "seed:demo": "tsx src/scripts/seed-demo.ts",
     "test": "vitest run",
+    "orders:release": "tsx src/scripts/release-reservations.ts",
     "test:watch": "vitest"
   },
   "keywords": [],

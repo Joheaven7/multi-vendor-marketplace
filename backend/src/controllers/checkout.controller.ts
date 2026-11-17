@@ -10,12 +10,12 @@ export const quote: RequestHandler = async (req, res) => {
 
 export const pay: RequestHandler = async (req, res) => {
   const user = getAuthUser(req);
-  const { payment, replayed } = await checkoutService.checkout(
+  const { payment, order, replayed } = await checkoutService.checkout(
     { id: user.id, name: user.name, email: user.email },
     req.body,
     req.get("idempotency-key"),
   );
 
   // 201 for a new payment, 200 when the same request is repeated.
-  sendSuccess(res, { payment, replayed }, replayed ? 200 : 201);
+  sendSuccess(res, { payment, order, replayed }, replayed ? 200 : 201);
 };

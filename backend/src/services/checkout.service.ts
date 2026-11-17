@@ -1,16 +1,13 @@
 import { PAYMENT_METHODS, Payment, type PaymentMethod } from "../models/Payment";
 import type { CheckoutInput } from "../validators/checkout.validator";
 import { AppError } from "../utils/AppError";
-import { getOwnedAddress, listAddresses, type AddressDTO } from "./address.service";
+import { listAddresses, type AddressDTO } from "./address.service";
 import { loadCartView, type CartDTO } from "./cart.service";
-import {
-  claimPayment,
-  fingerprintOf,
-  settlePayment,
-  toPaymentDTO,
-  type PaymentDTO,
-} from "./payment.service";
+import { buildOrderSummary, completeCheckout, placeOrder, type OrderSummaryDTO } from "./orders/order.service";
+import { ensureOrderCounter } from "./orders/order-number";
+import { chargeProvider, fingerprintOf, toPaymentDTO, type PaymentDTO } from "./payment.service";
 import { isSimulationAllowed } from "./payments";
+import { getSettings } from "./settings.service";
 
 export const PAYMENT_METHOD_OPTIONS: { id: PaymentMethod; label: string; description: string }[] = [
   {
@@ -77,7 +74,12 @@ function parseIdempotencyKey(key: string | undefined): string {
   return key;
 }
 
-type CheckoutResult = { payment: PaymentDTO; replayed: boolean };
+export type CheckoutResult = {
+  payment: PaymentDTO;
+  /** The order that was placed. Null when the payment failed (no order is kept). */
+  order: OrderSummaryDTO | null;
+  replayed: boolean;
+};
 
 /** If this key was already used, return the original result instead of charging again. */
 async function findReplay(userId: string, key: string, fingerprint: string): Promise<CheckoutResult | null> {
@@ -90,15 +92,18 @@ async function findReplay(userId: string, key: string, fingerprint: string): Pro
   if (existing.status === "PROCESSING") {
     throw new AppError(409, "PAYMENT_IN_PROGRESS", "This payment is still being processed.");
   }
-  return { payment: toPaymentDTO(existing), replayed: true };
+
+  const order = existing.status !== "FAILED" && existing.order ? await buildOrderSummary(existing.order) : null;
+  return { payment: toPaymentDTO(existing), order, replayed: true };
 }
 
 /**
  * Pays for the whole cart. The server recalculates everything: the browser only says what it
  * saw (`expectedTotal`) so that a changed price is refused instead of silently charged.
  *
- * Phase 6 extends this: on SUCCESSFUL (or PENDING cash on delivery) it also creates the parent
- * order and the seller orders, deducts stock and clears the cart, in one transaction.
+ *   A  place the order and reserve the stock (one transaction)
+ *   -  charge the provider (outside any transaction)
+ *   B  apply the result: confirm, keep pending, or fail and give the stock back
  */
 export async function checkout(
   customer: { id: string; name: string; email: string },
@@ -111,27 +116,20 @@ export async function checkout(
   const replay = await findReplay(customer.id, key, fingerprint);
   if (replay) return replay;
 
-  await getOwnedAddress(customer.id, input.addressId); // 404 for someone else's address
+  // Loaded before the transaction starts: creating these inside it could clash with another request.
+  await ensureOrderCounter();
+  const settings = await getSettings();
 
-  const cart = await loadCartView(customer.id);
-  if (!cart.canCheckout) {
-    throw new AppError(409, "CART_NOT_READY", "Your cart is empty or has items that need your attention.");
-  }
-  if (cart.total !== input.expectedTotal) {
-    throw new AppError(409, "PRICE_CHANGED", "The total changed since you reviewed your order.", {
-      currentTotal: cart.total,
-    });
-  }
-
-  let payment;
+  let placed;
   try {
-    payment = await claimPayment({
-      userId: customer.id,
+    placed = await placeOrder({
+      customer,
       addressId: input.addressId,
-      amount: cart.total,
       method: input.method,
+      expectedTotal: input.expectedTotal,
       idempotencyKey: key,
       requestFingerprint: fingerprint,
+      settings,
     });
   } catch (error) {
     // Another request with the same key got there first.
@@ -143,9 +141,29 @@ export async function checkout(
   }
 
   const simulate = isSimulationAllowed() ? input.simulate : undefined;
-  const settled = await settlePayment(payment, customer, simulate);
+  const result = await chargeProvider({
+    reference: placed.reference,
+    amount: placed.amount,
+    method: input.method,
+    customer,
+    simulate,
+  });
 
-  return { payment: toPaymentDTO(settled), replayed: false };
+  await completeCheckout({
+    paymentId: placed.paymentId,
+    orderId: placed.orderId,
+    userId: customer.id,
+    result,
+  });
+
+  const payment = await Payment.findById(placed.paymentId);
+  if (!payment) throw AppError.notFound("Payment not found");
+
+  return {
+    payment: toPaymentDTO(payment),
+    order: payment.status === "FAILED" ? null : await buildOrderSummary(placed.orderId),
+    replayed: false,
+  };
 }
 
 export { PAYMENT_METHODS };

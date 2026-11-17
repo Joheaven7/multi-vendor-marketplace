@@ -1,4 +1,4 @@
-import { Types, type HydratedDocument } from "mongoose";
+import { Types, type ClientSession, type HydratedDocument } from "mongoose";
 import { MAX_CART_LINES, MAX_QUANTITY_PER_LINE } from "../constants/limits";
 import { Cart } from "../models/Cart";
 import { Product, type IProduct } from "../models/Product";
@@ -82,31 +82,52 @@ function emptyCart(deliveryFee: number): CartDTO {
 type VariantDocument = HydratedDocument<IProductVariant>;
 type ProductDocument = HydratedDocument<IProduct>;
 
-/**
- * The cart as the customer should see it: live prices, live stock, problems flagged,
- * grouped by seller, with one delivery fee per seller. Checkout (step 5.2) reuses this.
- */
-export async function loadCartView(userId: string): Promise<CartDTO> {
-  const [cart, settings] = await Promise.all([Cart.findOne({ user: userId }), getSettings()]);
-  const items = cart?.items ?? [];
-  if (items.length === 0) return emptyCart(settings.deliveryFee);
+/** One cart line together with the documents it was calculated from (used to create orders). */
+export type CartEntry = {
+  line: CartLineDTO;
+  seller: CartGroupDTO["seller"];
+  variant?: VariantDocument;
+  product?: ProductDocument;
+};
 
-  const variants = await ProductVariant.find({ _id: { $in: items.map((item) => item.variant) } });
+type LoadOptions = {
+  /** Reads inside a transaction see a consistent snapshot. */
+  session?: ClientSession;
+  /** Pass the fee when reading inside a transaction (the settings are loaded before it starts). */
+  deliveryFee?: number;
+};
+
+/**
+ * Loads the cart with live prices, live stock and every problem flagged.
+ * Both the cart page and the order engine use this, so they can never disagree.
+ */
+export async function loadCartEntries(
+  userId: string,
+  options: LoadOptions = {},
+): Promise<{ entries: CartEntry[]; deliveryFee: number }> {
+  const session = options.session ?? null;
+  const deliveryFee = options.deliveryFee ?? (await getSettings()).deliveryFee;
+
+  const cart = await Cart.findOne({ user: userId }).session(session);
+  const items = cart?.items ?? [];
+  if (items.length === 0) return { entries: [], deliveryFee };
+
+  const variants = await ProductVariant.find({ _id: { $in: items.map((item) => item.variant) } }).session(session);
   const variantById = new Map<string, VariantDocument>(variants.map((v) => [v.id, v]));
 
-  const products = await Product.find({ _id: { $in: [...new Set(variants.map((v) => v.product.toString()))] } });
+  const products = await Product.find({
+    _id: { $in: [...new Set(variants.map((v) => v.product.toString()))] },
+  }).session(session);
   const productById = new Map<string, ProductDocument>(products.map((p) => [p.id, p]));
 
-  const [sellers, activeCategoryIds] = await Promise.all([
-    Seller.find({ _id: { $in: [...new Set(products.map((p) => p.seller.toString()))] } }).select(
-      "storeName slug status",
-    ),
-    getActiveCategoryIds(),
-  ]);
+  const sellers = await Seller.find({ _id: { $in: [...new Set(products.map((p) => p.seller.toString()))] } })
+    .select("storeName slug status")
+    .session(session);
   const sellerById = new Map(sellers.map((s) => [s.id, s]));
-  const activeCategories = new Set(activeCategoryIds.map((id) => id.toString()));
 
-  const entries = items.map((item) => {
+  const activeCategories = new Set((await getActiveCategoryIds()).map((id) => id.toString()));
+
+  const entries = items.map((item): CartEntry => {
     const variant = variantById.get(item.variant.toString());
     const product = variant ? productById.get(variant.product.toString()) : undefined;
     const seller = product ? sellerById.get(product.seller.toString()) : undefined;
@@ -164,13 +185,22 @@ export async function loadCartView(userId: string): Promise<CartDTO> {
 
     return {
       line,
+      variant,
+      product,
       seller: seller
         ? { id: seller.id, storeName: seller.storeName, slug: seller.slug }
         : { id: "unavailable", storeName: "Unavailable items", slug: "" },
     };
   });
 
-  // Group by seller, keeping the order in which the customer added things.
+  return { entries, deliveryFee };
+}
+
+/** Groups the lines by seller, with one delivery fee per seller, and adds up the totals. */
+export function buildCartDTO(entries: CartEntry[], deliveryFee: number): CartDTO {
+  if (entries.length === 0) return emptyCart(deliveryFee);
+
+  // Keep the order in which the customer added things.
   const groupMap = new Map<string, CartGroupDTO>();
   for (const { line, seller } of entries) {
     const group = groupMap.get(seller.id) ?? { seller, lines: [], subtotal: 0, deliveryFee: 0, total: 0 };
@@ -182,8 +212,8 @@ export async function loadCartView(userId: string): Promise<CartDTO> {
     const buyable = group.lines.filter((line) => line.purchasable);
     const subtotal = buyable.reduce((sum, line) => sum + line.lineTotal, 0);
     // A seller whose items cannot be bought does not add a delivery fee.
-    const deliveryFee = buyable.length > 0 ? settings.deliveryFee : 0;
-    return { ...group, subtotal, deliveryFee, total: subtotal + deliveryFee };
+    const fee = buyable.length > 0 ? deliveryFee : 0;
+    return { ...group, subtotal, deliveryFee: fee, total: subtotal + fee };
   });
 
   const allLines = groups.flatMap((group) => group.lines);
@@ -196,10 +226,15 @@ export async function loadCartView(userId: string): Promise<CartDTO> {
     subtotal,
     deliveryTotal,
     total: subtotal + deliveryTotal,
-    deliveryFeePerSeller: settings.deliveryFee,
+    deliveryFeePerSeller: deliveryFee,
     canCheckout: allLines.length > 0 && allLines.every((line) => line.purchasable),
     hasIssues: allLines.some((line) => line.issues.length > 0),
   };
+}
+
+export async function loadCartView(userId: string): Promise<CartDTO> {
+  const { entries, deliveryFee } = await loadCartEntries(userId);
+  return buildCartDTO(entries, deliveryFee);
 }
 
 /* ------------------------------ changing the cart ----------------------------- */
@@ -319,8 +354,12 @@ export async function updateItem(userId: string, variantId: string, quantity: nu
 }
 
 export async function removeItem(userId: string, variantId: string): Promise<CartDTO> {
-  const result = await Cart.updateOne({ user: userId }, { $pull: { items: { variant: variantId } } });
-  if (result.modifiedCount === 0) throw AppError.notFound("That item is not in your cart");
+  // Match on the item itself: Mongoose always touches `updatedAt`, so "modified" is not a reliable signal.
+  const result = await Cart.updateOne(
+    { user: userId, "items.variant": variantId },
+    { $pull: { items: { variant: variantId } } },
+  );
+  if (result.matchedCount === 0) throw AppError.notFound("That item is not in your cart");
 
   return loadCartView(userId);
 }
