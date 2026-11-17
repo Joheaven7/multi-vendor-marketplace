@@ -112,9 +112,19 @@ export function PaymentResult({ payment, order, onRetry }: PaymentResultProps) {
             </Link>
           </>
         ) : (
-          <Link href="/shop" className={buttonVariants({ size: "lg" })}>
-            Continue shopping
-          </Link>
+          <>
+            {order && (
+              <Link href={`/dashboard/orders/${order.id}`} className={buttonVariants({ size: "lg" })}>
+                View order
+              </Link>
+            )}
+            <Link
+              href="/shop"
+              className={buttonVariants({ variant: order ? "outline" : "primary", size: "lg" })}
+            >
+              Continue shopping
+            </Link>
+          </>
         )}
       </div>
     </div>
