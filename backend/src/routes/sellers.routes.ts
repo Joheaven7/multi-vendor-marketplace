@@ -1,14 +1,59 @@
 import { Router } from "express";
-import * as sellerController from "../controllers/seller.controller";
-import { authenticate } from "../middleware/auth.middleware";
+import * as inventoryController from "../controllers/inventory.controller";
+import * as sellerOrderController from "../controllers/seller-order.controller";
+import * as productController from "../controllers/seller-product.controller";
+import { authenticate, authorize } from "../middleware/auth.middleware";
+import { requireActiveSeller } from "../middleware/seller.middleware";
 import { validate } from "../middleware/validate.middleware";
-import { sellerApplicationSchema } from "../validators/seller.validator";
+import { idParamsSchema } from "../validators/common.validator";
+import { sellerOrderListQuerySchema, sellerStatusSchema } from "../validators/order.validator";
+import {
+  inventoryQuerySchema,
+  productSchema,
+  sellerProductListQuerySchema,
+  stockSchema,
+  variantParamsSchema,
+} from "../validators/product.validator";
 
 const router = Router();
 
-router.use(authenticate);
+// Everything under /api/seller needs a signed-in seller whose store is ACTIVE.
+router.use(authenticate, authorize("SELLER"), requireActiveSeller);
 
-router.post("/apply", validate({ body: sellerApplicationSchema }), sellerController.apply);
-router.get("/me", sellerController.getMine);
+router.get(
+  "/products",
+  validate({ query: sellerProductListQuerySchema }),
+  productController.list,
+);
+router.post("/products", validate({ body: productSchema }), productController.create);
+router.get("/products/:id", validate({ params: idParamsSchema }), productController.get);
+router.put(
+  "/products/:id",
+  validate({ params: idParamsSchema, body: productSchema }),
+  productController.update,
+);
+router.delete("/products/:id", validate({ params: idParamsSchema }), productController.remove);
+router.post("/products/:id/submit", validate({ params: idParamsSchema }), productController.submit);
+router.post(
+  "/products/:id/withdraw",
+  validate({ params: idParamsSchema }),
+  productController.withdraw,
+);
+
+router.get("/inventory", validate({ query: inventoryQuerySchema }), inventoryController.list);
+router.patch(
+  "/inventory/:variantId",
+  validate({ params: variantParamsSchema, body: stockSchema }),
+  inventoryController.setStock,
+);
+
+// The orders this seller has RECEIVED (their own seller orders only).
+router.get("/orders", validate({ query: sellerOrderListQuerySchema }), sellerOrderController.list);
+router.get("/orders/:id", validate({ params: idParamsSchema }), sellerOrderController.get);
+router.patch(
+  "/orders/:id/status",
+  validate({ params: idParamsSchema, body: sellerStatusSchema }),
+  sellerOrderController.updateStatus,
+);
 
 export default router;
