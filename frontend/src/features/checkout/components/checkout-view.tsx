@@ -17,7 +17,7 @@ import { ApiError } from "@/lib/api-client";
 import { formatPrice } from "@/lib/utils";
 import { toast } from "@/store/toast-store";
 import { useQuote, usePay } from "../hooks";
-import type { Payment, PaymentMethod, Quote, Simulation } from "../types";
+import type { OrderSummary, Payment, PaymentMethod, Quote, Simulation } from "../types";
 import { AddressPicker } from "./address-picker";
 import { OrderReview } from "./order-review";
 import { PaymentOptions } from "./payment-options";
@@ -117,6 +117,8 @@ function Summary(props: SummaryProps) {
   );
 }
 
+type Outcome = { payment: Payment; order: OrderSummary | null };
+
 export function CheckoutView() {
   const queryClient = useQueryClient();
   const { data: user, isLoading: userLoading } = useCurrentUser();
@@ -127,7 +129,7 @@ export function CheckoutView() {
   const [method, setMethod] = useState<PaymentMethod>("MOCK_CARD");
   const [simulate, setSimulate] = useState<Simulation>("success");
   const [addingAddress, setAddingAddress] = useState(false);
-  const [result, setResult] = useState<Payment | null>(null);
+  const [result, setResult] = useState<Outcome | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
   // One key per payment attempt. A retry after a network error reuses it (so it can never pay twice);
@@ -179,6 +181,7 @@ export function CheckoutView() {
     );
   }
 
+  // After an order, the cart is empty: the confirmation below takes over instead of this message.
   if (quote.cart.itemCount === 0 && !result) {
     return (
       <Shell>
@@ -205,6 +208,14 @@ export function CheckoutView() {
       ? "Add a delivery address to continue."
       : null;
 
+  /** The cart, the stock and the quote all changed on the server: refresh everything that shows them. */
+  const refreshAfterOrder = () =>
+    Promise.all([
+      queryClient.invalidateQueries({ queryKey: cartKeys.all }),
+      queryClient.invalidateQueries({ queryKey: ["checkout"] }),
+      queryClient.invalidateQueries({ queryKey: ["storefront"] }),
+    ]);
+
   const handlePay = async () => {
     if (!addressId) return;
     setNotice(null);
@@ -224,7 +235,8 @@ export function CheckoutView() {
           simulate: method === "MOCK_CARD" && quote.allowSimulation ? simulate : undefined,
         },
       });
-      setResult(response.payment);
+      setResult({ payment: response.payment, order: response.order });
+      void refreshAfterOrder();
     } catch (error) {
       if (error instanceof ApiError) {
         if (error.code === "PRICE_CHANGED") {
@@ -233,19 +245,13 @@ export function CheckoutView() {
             `The total changed${current !== undefined ? ` to ${formatPrice(current)}` : ""} since you opened this page. Please review your order and pay again.`,
           );
           attempt.current = null;
-          await Promise.all([
-            queryClient.invalidateQueries({ queryKey: ["checkout"] }),
-            queryClient.invalidateQueries({ queryKey: cartKeys.all }),
-          ]);
+          await refreshAfterOrder();
           return;
         }
-        if (error.code === "CART_NOT_READY") {
+        if (error.code === "CART_NOT_READY" || error.code === "STOCK_CHANGED") {
           attempt.current = null;
-          await Promise.all([
-            queryClient.invalidateQueries({ queryKey: ["checkout"] }),
-            queryClient.invalidateQueries({ queryKey: cartKeys.all }),
-          ]);
-          toast.error("Your cart changed", "Some items need your attention.");
+          await refreshAfterOrder();
+          toast.error("Your cart changed", "Some items are no longer available as you chose them.");
           return;
         }
         if (error.code === "IDEMPOTENCY_KEY_REUSED") attempt.current = null;
@@ -263,7 +269,7 @@ export function CheckoutView() {
   if (result) {
     return (
       <Shell>
-        <PaymentResult payment={result} onRetry={retry} />
+        <PaymentResult payment={result.payment} order={result.order} onRetry={retry} />
       </Shell>
     );
   }

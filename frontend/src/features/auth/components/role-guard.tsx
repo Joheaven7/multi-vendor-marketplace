@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect } from "react";
+import { Suspense, useEffect } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { Lock } from "lucide-react";
@@ -23,11 +23,7 @@ function FullPage({ children }: { children: React.ReactNode }) {
   return <div className="grid min-h-dvh place-items-center p-6">{children}</div>;
 }
 
-/**
- * UX guard only. The backend enforces every permission; this just avoids showing
- * screens a user cannot use and redirects signed-out visitors to the login page.
- */
-export function RoleGuard({ roles, area, children }: RoleGuardProps) {
+function RoleGuardContent({ roles, area, children }: RoleGuardProps) {
   const router = useRouter();
   const pathname = usePathname();
   const { data: user, isLoading, isError, error, refetch } = useCurrentUser();
@@ -93,4 +89,23 @@ export function RoleGuard({ roles, area, children }: RoleGuardProps) {
   }
 
   return <>{children}</>;
+}
+
+/**
+ * UX guard only. The backend enforces every permission; this just avoids showing
+ * screens a user cannot use and redirects signed-out visitors to the login page.
+ * `usePathname` needs a Suspense boundary on dynamic routes (like /seller/products/[id]/edit).
+ */
+export function RoleGuard(props: RoleGuardProps) {
+  return (
+    <Suspense
+      fallback={
+        <FullPage>
+          <LoadingState message="Checking your session…" />
+        </FullPage>
+      }
+    >
+      <RoleGuardContent {...props} />
+    </Suspense>
+  );
 }
