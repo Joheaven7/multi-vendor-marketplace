@@ -14,12 +14,13 @@ const TITLES: Record<OrderStatus, string> = {
   FAILED: "Payment failed",
 };
 
-type Viewer = "customer" | "seller";
+type Viewer = "customer" | "seller" | "admin";
 
 /** Who did it, as the person looking at the timeline would say it. */
 const ACTORS: Record<Viewer, Partial<Record<TimelineEntry["actor"], string>>> = {
   customer: { CUSTOMER: "by you", SELLER: "by the seller", ADMIN: "by the marketplace team" },
   seller: { CUSTOMER: "by the customer", SELLER: "by you", ADMIN: "by the marketplace team" },
+  admin: { CUSTOMER: "by the customer", SELLER: "by the seller", ADMIN: "by an admin" },
 };
 
 type StepProps = {
@@ -63,7 +64,7 @@ type OrderTimelineProps = {
 
 /**
  * The history of one seller's part of an order: what has happened (with who and when, and any
- * note from the seller) followed by the steps that are still to come.
+ * note) followed by the steps that are still to come.
  */
 export function OrderTimeline({ timeline, status, viewer = "customer" }: OrderTimelineProps) {
   const position = HAPPY_PATH.indexOf(status);
@@ -73,7 +74,8 @@ export function OrderTimeline({ timeline, status, viewer = "customer" }: OrderTi
     <ol aria-label="Order timeline">
       {timeline.map((entry, index) => {
         const actor = ACTORS[viewer][entry.actor];
-        const detail = [formatDateTime(entry.at), actor].filter(Boolean).join(" · ");
+        const name = viewer === "admin" ? entry.byName : undefined;
+        const detail = [formatDateTime(entry.at), actor, name].filter(Boolean).join(" · ");
 
         return (
           <Step

@@ -103,7 +103,7 @@ export type CustomerOrderListItemDTO = {
 
 export async function listCustomerOrders(userId: string, query: CustomerOrderListQuery) {
   const { page, limit } = query;
-  const filter = { user: userId, status: { $ne: "FAILED" } };
+  const filter: Record<string, unknown> = { user: userId, status: { $ne: "FAILED" } };
 
   const [orders, total] = await Promise.all([
     Order.find(filter).sort({ placedAt: -1, _id: -1 }).skip(getSkip(page, limit)).limit(limit),

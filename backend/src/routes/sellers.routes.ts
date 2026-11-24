@@ -1,5 +1,6 @@
 import { Router } from "express";
 import * as inventoryController from "../controllers/inventory.controller";
+import * as sellerDashboardController from "../controllers/seller-dashboard.controller";
 import * as sellerOrderController from "../controllers/seller-order.controller";
 import * as productController from "../controllers/seller-product.controller";
 import { authenticate, authorize } from "../middleware/auth.middleware";
@@ -14,11 +15,16 @@ import {
   stockSchema,
   variantParamsSchema,
 } from "../validators/product.validator";
+import { dashboardQuerySchema, earningsQuerySchema } from "../validators/stats.validator";
 
 const router = Router();
 
 // Everything under /api/seller needs a signed-in seller whose store is ACTIVE.
 router.use(authenticate, authorize("SELLER"), requireActiveSeller);
+
+// The seller's numbers (always their own).
+router.get("/dashboard", validate({ query: dashboardQuerySchema }), sellerDashboardController.dashboard);
+router.get("/earnings", validate({ query: earningsQuerySchema }), sellerDashboardController.earnings);
 
 router.get(
   "/products",

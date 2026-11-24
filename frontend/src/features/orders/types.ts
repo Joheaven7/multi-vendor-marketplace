@@ -15,6 +15,8 @@ export type TimelineEntry = {
   /** Who made the change. Never a user id. */
   actor: "SYSTEM" | "CUSTOMER" | "SELLER" | "ADMIN";
   note?: string;
+  /** The name of the person who made the change. Only admins receive it. */
+  byName?: string;
 };
 
 export type OrderItem = {

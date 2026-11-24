@@ -1,10 +1,19 @@
-import type { HydratedDocument, Types } from "mongoose";
+import { Types } from "mongoose";
+import { Address } from "../models/Address";
 import { Brand } from "../models/Brand";
+import { Cart } from "../models/Cart";
 import { Category } from "../models/Category";
+import { Commission } from "../models/Commission";
+import { Counter } from "../models/Counter";
+import { Order } from "../models/Order";
+import { OrderItem } from "../models/OrderItem";
+import { Payment } from "../models/Payment";
 import { Product } from "../models/Product";
 import { ProductVariant } from "../models/ProductVariant";
-import { Seller, type ISeller } from "../models/Seller";
+import { Seller } from "../models/Seller";
+import { SellerOrder } from "../models/SellerOrder";
 import { User, type Role } from "../models/User";
+import { ORDER_COUNTER_KEY } from "../services/orders/order-number";
 import { hashPassword } from "../utils/password";
 import { calculateProductStats } from "../utils/pricing";
 import { slugify } from "../utils/slug";
@@ -17,7 +26,6 @@ import {
   DEMO_PRODUCTS,
   DEMO_SELLERS,
   demoImages,
-  DEMO_METRICS,
 } from "./demo-data";
 
 export type SeedCounts = {
@@ -84,7 +92,7 @@ export async function seedDemoData(): Promise<SeedCounts> {
 
   /* --------------------------------- sellers -------------------------------- */
   const admin = await User.findOne({ role: "ADMIN" }).select("_id");
-  const sellers = new Map<string, HydratedDocument<ISeller>>();
+  const sellers = new Map<string, Awaited<ReturnType<typeof Seller.create>>>();
 
   for (const def of DEMO_SELLERS) {
     const owner = await ensureUser(def.owner.name, def.owner.email, def.status === "ACTIVE" ? "SELLER" : "CUSTOMER");
@@ -138,9 +146,6 @@ export async function seedDemoData(): Promise<SeedCounts> {
       moderationReason: def.moderationReason,
       ...(moderated ? { moderatedBy: admin?._id, moderatedAt: new Date() } : {}),
       isSellerActive: seller.status === "ACTIVE",
-            ratingAverage: DEMO_METRICS[slug]?.rating ?? 0,
-      ratingCount: DEMO_METRICS[slug]?.reviews ?? 0,
-      soldCount: DEMO_METRICS[slug]?.sold ?? 0,
       ...calculateProductStats(def.variants, def.discountPercent),
     });
 
@@ -165,8 +170,9 @@ export async function seedDemoData(): Promise<SeedCounts> {
 }
 
 /**
- * Removes the demo accounts and everything they own (sellers, products, variants).
- * Categories and brands are kept: they are harmless and other data may use them.
+ * Removes the demo accounts and everything they own: sellers, products, variants, and the orders
+ * that involve them. Categories and brands are kept: they are harmless and other data may use them.
+ * When no orders are left, the order numbers start again at 1001.
  */
 export async function resetDemoData() {
   const emails = [DEMO_CUSTOMER.email, ...DEMO_SELLERS.map((seller) => seller.owner.email)];
@@ -177,6 +183,31 @@ export async function resetDemoData() {
   const sellers = await Seller.find({ user: { $in: userIds } }).select("_id");
   const sellerIds = sellers.map((seller) => seller._id);
 
+  /* ---- orders: every part that involves a demo seller or the demo customer ---- */
+  const involved = { $or: [{ seller: { $in: sellerIds } }, { user: { $in: userIds } }] };
+  const parts = await SellerOrder.find(involved).select("order");
+  const orderIds = [...new Set(parts.map((part) => part.order.toString()))].map((id) => new Types.ObjectId(id));
+
+  await OrderItem.deleteMany({ $or: [{ seller: { $in: sellerIds } }, { order: { $in: orderIds } }] });
+  await Commission.deleteMany({ $or: [{ seller: { $in: sellerIds } }, { order: { $in: orderIds } }] });
+  const removedParts = await SellerOrder.deleteMany(involved);
+
+  // A parent order goes only when none of its seller orders are left (someone else's order that
+  // also contained a demo seller's items keeps its other parts).
+  let removedOrders = 0;
+  for (const orderId of orderIds) {
+    if ((await SellerOrder.countDocuments({ order: orderId })) > 0) continue;
+    const order = await Order.findById(orderId).select("payment");
+    if (order) await Payment.deleteOne({ _id: order.payment });
+    await Order.deleteOne({ _id: orderId });
+    removedOrders += 1;
+  }
+  await Payment.deleteMany({ user: { $in: userIds } });
+  await Cart.deleteMany({ user: { $in: userIds } });
+  await Address.deleteMany({ user: { $in: userIds } });
+  if ((await Order.countDocuments()) === 0) await Counter.deleteOne({ key: ORDER_COUNTER_KEY });
+
+  /* ---- catalogue and accounts ---- */
   const variants = await ProductVariant.deleteMany({ seller: { $in: sellerIds } });
   const products = await Product.deleteMany({ seller: { $in: sellerIds } });
   await Seller.deleteMany({ _id: { $in: sellerIds } });
@@ -187,5 +218,7 @@ export async function resetDemoData() {
     sellers: sellerIds.length,
     products: products.deletedCount,
     variants: variants.deletedCount,
+    orders: removedOrders,
+    sellerOrders: removedParts.deletedCount,
   };
 }

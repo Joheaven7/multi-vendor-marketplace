@@ -14,6 +14,7 @@ import { Price } from "@/components/ui/price";
 import { QuantitySelector } from "@/components/ui/quantity-selector";
 import { Rating } from "@/components/ui/rating";
 import { ApiError } from "@/lib/api-client";
+import { WishlistButton } from "@/features/wishlist/components/wishlist-button";
 import { AddToCartButton } from "@/features/cart/components/add-to-cart-button";
 import { cn } from "@/lib/utils";
 import { useProduct } from "../detail-hooks";
@@ -158,6 +159,7 @@ function ProductDetails({ product }: { product: ProductDetail }) {
               productName={product.name}
               label={canBuy ? "Add to cart" : "Out of stock"}
             />
+            <WishlistButton productId={product.id} productName={product.name} variant="button" />
           </div>
 
           <section className="mt-10" aria-labelledby="description-heading">

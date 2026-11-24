@@ -185,7 +185,6 @@ export function ProductForm({ product }: { product?: Product }) {
     register,
     handleSubmit,
     control,
-    watch,
     setError,
     formState: { errors, isSubmitting },
   } = useForm<Values>({
