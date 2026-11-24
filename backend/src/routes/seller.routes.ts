@@ -1,10 +1,13 @@
 import { Router } from "express";
 import * as inventoryController from "../controllers/inventory.controller";
+import * as sellerDashboardController from "../controllers/seller-dashboard.controller";
+import * as sellerOrderController from "../controllers/seller-order.controller";
 import * as productController from "../controllers/seller-product.controller";
 import { authenticate, authorize } from "../middleware/auth.middleware";
 import { requireActiveSeller } from "../middleware/seller.middleware";
 import { validate } from "../middleware/validate.middleware";
 import { idParamsSchema } from "../validators/common.validator";
+import { sellerOrderListQuerySchema, sellerStatusSchema } from "../validators/order.validator";
 import {
   inventoryQuerySchema,
   productSchema,
@@ -12,11 +15,16 @@ import {
   stockSchema,
   variantParamsSchema,
 } from "../validators/product.validator";
+import { dashboardQuerySchema, earningsQuerySchema } from "../validators/stats.validator";
 
 const router = Router();
 
 // Everything under /api/seller needs a signed-in seller whose store is ACTIVE.
 router.use(authenticate, authorize("SELLER"), requireActiveSeller);
+
+// The seller's numbers (always their own).
+router.get("/dashboard", validate({ query: dashboardQuerySchema }), sellerDashboardController.dashboard);
+router.get("/earnings", validate({ query: earningsQuerySchema }), sellerDashboardController.earnings);
 
 router.get(
   "/products",
@@ -43,6 +51,15 @@ router.patch(
   "/inventory/:variantId",
   validate({ params: variantParamsSchema, body: stockSchema }),
   inventoryController.setStock,
+);
+
+// The orders this seller has RECEIVED (their own seller orders only).
+router.get("/orders", validate({ query: sellerOrderListQuerySchema }), sellerOrderController.list);
+router.get("/orders/:id", validate({ params: idParamsSchema }), sellerOrderController.get);
+router.patch(
+  "/orders/:id/status",
+  validate({ params: idParamsSchema, body: sellerStatusSchema }),
+  sellerOrderController.updateStatus,
 );
 
 export default router;
