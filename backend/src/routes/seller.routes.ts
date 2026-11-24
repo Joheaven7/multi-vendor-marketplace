@@ -1,5 +1,6 @@
 import { Router } from "express";
 import * as inventoryController from "../controllers/inventory.controller";
+import * as reviewController from "../controllers/review.controller";
 import * as sellerDashboardController from "../controllers/seller-dashboard.controller";
 import * as sellerOrderController from "../controllers/seller-order.controller";
 import * as productController from "../controllers/seller-product.controller";
@@ -15,6 +16,7 @@ import {
   stockSchema,
   variantParamsSchema,
 } from "../validators/product.validator";
+import { replySchema, sellerReviewQuerySchema } from "../validators/review.validator";
 import { dashboardQuerySchema, earningsQuerySchema } from "../validators/stats.validator";
 
 const router = Router();
@@ -60,6 +62,14 @@ router.patch(
   "/orders/:id/status",
   validate({ params: idParamsSchema, body: sellerStatusSchema }),
   sellerOrderController.updateStatus,
+);
+
+// The reviews of this seller's products, and their replies.
+router.get("/reviews", validate({ query: sellerReviewQuerySchema }), reviewController.sellerList);
+router.put(
+  "/reviews/:id/reply",
+  validate({ params: idParamsSchema, body: replySchema }),
+  reviewController.sellerReply,
 );
 
 export default router;

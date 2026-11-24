@@ -14,6 +14,7 @@ import { runInTransaction } from "../utils/transaction";
 import { variantKey, type OptionValue } from "../utils/variants";
 import { buildProductDTOs, type ProductDTO, type ProductDocument } from "./product.dto";
 import { assertManagedImage, deleteImageQuietly, productImageFolder } from "./storage";
+import { notifyProductSubmitted } from "./notification.service";
 
 type VariantDocument = HydratedDocument<IProductVariant>;
 
@@ -386,6 +387,7 @@ export async function submitProduct(sellerId: string, productId: string): Promis
   }
 
   await changeProductStatus(product, "PENDING_REVIEW", { unset: ["moderationReason"] });
+  await notifyProductSubmitted({ id: product.id, name: product.name, seller: product.seller });
   return getSellerProduct(sellerId, productId);
 }
 

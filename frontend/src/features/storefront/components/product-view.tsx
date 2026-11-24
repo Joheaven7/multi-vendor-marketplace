@@ -5,6 +5,7 @@ import Link from "next/link";
 import { PackageSearch } from "lucide-react";
 import { PageContainer } from "@/components/layout/page-container";
 import { Badge } from "@/components/ui/badge";
+import { ReviewsSection } from "@/features/reviews/components/reviews-section";
 import { Breadcrumb, type BreadcrumbItem } from "@/components/ui/breadcrumb";
 import { buttonVariants } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -74,7 +75,9 @@ function ProductDetails({ product }: { product: ProductDetail }) {
 
           {product.ratingCount > 0 && (
             <div className="mt-3">
-              <Rating value={product.ratingAverage} count={product.ratingCount} size="md" />
+              <a href="#reviews" className="inline-flex rounded hover:opacity-80">
+                <Rating value={product.ratingAverage} count={product.ratingCount} size="md" />
+              </a>
             </div>
           )}
 
@@ -198,6 +201,8 @@ function ProductDetails({ product }: { product: ProductDetail }) {
           </section>
         </div>
       </div>
+
+      <ReviewsSection productId={product.id} slug={product.slug} />
 
       {product.related.length > 0 && (
         <section className="mt-20" aria-labelledby="related-heading">

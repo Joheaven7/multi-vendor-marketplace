@@ -1,25 +1,29 @@
-import { Types, type ClientSession } from "mongoose";
+import { Types, type ClientSession, type HydratedDocument } from "mongoose";
+import { LOW_STOCK_THRESHOLD } from "../../constants/stock";
 import { Address } from "../../models/Address";
 import { Cart } from "../../models/Cart";
 import { Commission } from "../../models/Commission";
 import { Order } from "../../models/Order";
-import { OrderItem } from "../../models/OrderItem";
+import { OrderItem, type IOrderItem } from "../../models/OrderItem";
 import type { OrderActor, OrderStatus } from "../../models/order-types";
 import { Payment, type PaymentMethod } from "../../models/Payment";
 import { Product } from "../../models/Product";
 import { ProductVariant } from "../../models/ProductVariant";
 import { Seller } from "../../models/Seller";
-import { SellerOrder } from "../../models/SellerOrder";
+import { SellerOrder, type ISellerOrder } from "../../models/SellerOrder";
 import { AppError } from "../../utils/AppError";
 import { runInTransaction } from "../../utils/transaction";
 import { buildCartDTO, loadCartEntries } from "../cart.service";
 import { calculateCommission } from "../commission.service";
+import { notify } from "../notification.service";
 import { claimPayment, recordPaymentResult } from "../payment.service";
 import type { ChargeResult } from "../payments";
 import { refreshProductStats } from "../product.service";
 import type { MarketplaceSettings } from "../settings.service";
 import { allocateOrderNumber, sellerOrderNumber } from "./order-number";
 import { assertActorMayTransition, deriveOrderStatus, releasesStock } from "./order-state-machine";
+
+const etb = (amount: number) => `${amount.toLocaleString("en-US")} ETB`;
 
 /* -------------------------------------------------------------------------- */
 /*  Reading                                                                    */
@@ -268,10 +272,96 @@ export async function placeOrder(input: PlaceOrderInput): Promise<PlacedOrder> {
 /* -------------------------------------------------------------------------- */
 
 /**
+ * Tells the customer their order was placed, each seller they have a new order, and a seller when
+ * an item of theirs just ran low. Runs in the same transaction as the order's confirmation.
+ */
+async function announceOrder(
+  session: ClientSession,
+  orderId: string,
+  paymentStatus: ChargeResult["status"],
+  sellerOrders: HydratedDocument<ISellerOrder>[],
+  items: HydratedDocument<IOrderItem>[],
+) {
+  const order = await Order.findById(orderId).select("orderNumber user").session(session);
+  if (!order) return;
+
+  const sellers = await Seller.find({ _id: { $in: sellerOrders.map((so) => so.seller) } })
+    .select("user storeName")
+    .session(session);
+  const sellerById = new Map(sellers.map((seller) => [seller.id, seller]));
+
+  await notify(
+    {
+      user: order.user,
+      type: "ORDER_PLACED",
+      title: `Order #${order.orderNumber} placed`,
+      message:
+        paymentStatus === "SUCCESSFUL"
+          ? "Thank you! Your payment was received and the sellers have been told."
+          : "Your order was placed. The sellers have been told.",
+      link: `/dashboard/orders/${order.id}`,
+      dedupeKey: `order-placed:${order.id}`,
+    },
+    session,
+  );
+
+  for (const sellerOrder of sellerOrders) {
+    const seller = sellerById.get(sellerOrder.seller.toString());
+    if (!seller) continue;
+
+    await notify(
+      {
+        user: seller.user,
+        type: "NEW_ORDER",
+        title: `New order ${sellerOrder.orderNumber}`,
+        message: `${etb(sellerOrder.total)} to deliver. Open it to confirm and prepare it.`,
+        link: `/seller/orders/${sellerOrder.id}`,
+        dedupeKey: `new-order:${sellerOrder.id}`,
+      },
+      session,
+    );
+  }
+
+  // Low stock: only when this order took a variant below its product's own threshold.
+  const variants = await ProductVariant.find({ _id: { $in: items.map((item) => item.variant) } })
+    .select("stock")
+    .session(session);
+  const stockByVariant = new Map(variants.map((variant) => [variant.id, variant.stock]));
+  const products = await Product.find({ _id: { $in: [...new Set(items.map((item) => item.product.toString()))] } })
+    .select("lowStockThreshold")
+    .session(session);
+  const thresholdByProduct = new Map(products.map((product) => [product.id, product.lowStockThreshold ?? LOW_STOCK_THRESHOLD]));
+
+  // At most one alert per variant per day, however many orders touch it.
+  const today = new Date().toISOString().slice(0, 10);
+  for (const item of items) {
+    const stock = stockByVariant.get(item.variant.toString());
+    const threshold = thresholdByProduct.get(item.product.toString()) ?? LOW_STOCK_THRESHOLD;
+    const crossed = stock !== undefined && stock <= threshold && stock + item.quantity > threshold;
+    const seller = sellerById.get(item.seller.toString());
+    if (!crossed || !seller) continue;
+
+    await notify(
+      {
+        user: seller.user,
+        type: "LOW_STOCK",
+        title: "Running low",
+        message: `${item.productName}${item.optionSummary ? ` (${item.optionSummary})` : ""}: ${
+          stock === 0 ? "out of stock" : `only ${stock} left`
+        }.`,
+        link: "/seller/inventory",
+        dedupeKey: `low-stock:${item.variant}:${today}`,
+      },
+      session,
+    );
+  }
+}
+
+/**
  * Stores the payment result and moves the order with it, in one transaction:
- *   SUCCESSFUL -> seller orders CONFIRMED, cart emptied
- *   PENDING    -> seller orders stay PENDING (cash on delivery), cart emptied
- *   FAILED     -> seller orders FAILED, stock given back, cart kept
+ *   SUCCESSFUL -> seller orders CONFIRMED, cart emptied, everyone told
+ *   PENDING    -> seller orders stay PENDING (cash on delivery), cart emptied, everyone told
+ *   FAILED     -> seller orders FAILED, stock given back, cart kept, nobody told
  */
 export async function completeCheckout(params: {
   paymentId: string;
@@ -311,12 +401,14 @@ export async function completeCheckout(params: {
 
     if (params.result.status !== "FAILED") {
       // Remove only what was ordered. Anything added to the cart in the meantime stays.
-      const items = await OrderItem.find({ order: params.orderId }).select("variant").session(session);
+      const items = await OrderItem.find({ order: params.orderId }).session(session);
       await Cart.updateOne(
         { user: params.userId },
         { $pull: { items: { variant: { $in: items.map((item) => item.variant) } } } } as never,
         { session },
       );
+
+      await announceOrder(session, params.orderId, params.result.status, sellerOrders, items);
     }
   });
 }
@@ -369,9 +461,101 @@ async function refreshOrderStatus(session: ClientSession, orderId: Types.ObjectI
   await Order.updateOne({ _id: orderId, status: { $ne: status } }, { $set: { status } }, { session });
 }
 
+type OrderRef = { id: string; orderNumber: string; order: Types.ObjectId; user: Types.ObjectId; seller: Types.ObjectId };
+
+/**
+ * Tells the right people about a status change, in the same transaction as the change itself.
+ * Each status happens at most once per seller order, so the key "type:seller order" is unique.
+ */
+async function notifyTransition(session: ClientSession, sellerOrder: OrderRef, params: TransitionParams) {
+  const { to, actor, note } = params;
+
+  const seller = await Seller.findById(sellerOrder.seller).select("user storeName").session(session);
+  const store = seller?.storeName ?? "The seller";
+  const customerLink = `/dashboard/orders/${sellerOrder.order}`;
+  const key = (type: string) => `${type}:${sellerOrder.id}`;
+
+  if (to === "CONFIRMED" && actor !== "SYSTEM") {
+    // A paid order is confirmed by the system together with "order placed": nothing more to say.
+    await notify(
+      {
+        user: sellerOrder.user,
+        type: "ORDER_CONFIRMED",
+        title: `Order ${sellerOrder.orderNumber} confirmed`,
+        message: `${store} confirmed your order and will prepare it.`,
+        link: customerLink,
+        dedupeKey: key("order-confirmed"),
+      },
+      session,
+    );
+  }
+
+  if (to === "SHIPPED") {
+    await notify(
+      {
+        user: sellerOrder.user,
+        type: "ORDER_SHIPPED",
+        title: `Order ${sellerOrder.orderNumber} has shipped`,
+        message: `${store} sent it your way.${note ? ` “${note}”` : ""}`,
+        link: customerLink,
+        dedupeKey: key("order-shipped"),
+      },
+      session,
+    );
+  }
+
+  if (to === "DELIVERED") {
+    await notify(
+      {
+        user: sellerOrder.user,
+        type: "ORDER_DELIVERED",
+        title: `Order ${sellerOrder.orderNumber} was delivered`,
+        message: "Enjoying it? Write a review of your items.",
+        link: customerLink,
+        dedupeKey: key("order-delivered"),
+      },
+      session,
+    );
+  }
+
+  if (to === "CANCELLED") {
+    const reason = note ? ` Reason: ${note}` : "";
+
+    if (actor === "ADMIN") {
+      await notify(
+        {
+          user: sellerOrder.user,
+          type: "ORDER_CANCELLED",
+          title: `Order ${sellerOrder.orderNumber} was cancelled`,
+          message: `The marketplace team cancelled your items from ${store}.${reason}`,
+          link: customerLink,
+          dedupeKey: key("order-cancelled"),
+        },
+        session,
+      );
+    }
+
+    // The seller always hears about a cancellation, whoever asked for it.
+    if (seller && (actor === "CUSTOMER" || actor === "ADMIN")) {
+      await notify(
+        {
+          user: seller.user,
+          type: "SELLER_ORDER_CANCELLED",
+          title: `Order ${sellerOrder.orderNumber} was cancelled`,
+          message: `${actor === "CUSTOMER" ? "The customer" : "The marketplace team"} cancelled it.${reason}`,
+          link: `/seller/orders/${sellerOrder.id}`,
+          dedupeKey: key("seller-order-cancelled"),
+        },
+        session,
+      );
+    }
+  }
+}
+
 /**
  * The single place where a seller order changes status: checks the state machine and who may
- * do it, records the history, gives stock back, settles the commission and updates the parent.
+ * do it, records the history, gives stock back, settles the commission, updates the parent
+ * and tells the people concerned.
  */
 async function applyTransition(session: ClientSession, params: TransitionParams): Promise<SellerOrderResult> {
   const filter: Record<string, unknown> = { _id: params.sellerOrderId };
@@ -410,6 +594,7 @@ async function applyTransition(session: ClientSession, params: TransitionParams)
   if (releasesStock(params.to)) await restock(session, sellerOrder._id);
   await updateCommission(session, sellerOrder._id, params.to);
   await refreshOrderStatus(session, sellerOrder.order);
+  await notifyTransition(session, sellerOrder, params);
 
   return { id: sellerOrder.id, orderNumber: sellerOrder.orderNumber, status: params.to };
 }

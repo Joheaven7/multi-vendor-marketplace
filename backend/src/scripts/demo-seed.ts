@@ -6,6 +6,9 @@ import { Category } from "../models/Category";
 import { Commission } from "../models/Commission";
 import { Counter } from "../models/Counter";
 import { Order } from "../models/Order";
+import { Review } from "../models/Review";
+import { Wishlist } from "../models/Wishlist";
+import { Notification } from "../models/Notification";
 import { OrderItem } from "../models/OrderItem";
 import { Payment } from "../models/Payment";
 import { Product } from "../models/Product";
@@ -205,6 +208,10 @@ export async function resetDemoData() {
   await Payment.deleteMany({ user: { $in: userIds } });
   await Cart.deleteMany({ user: { $in: userIds } });
   await Address.deleteMany({ user: { $in: userIds } });
+     await Notification.deleteMany({ user: { $in: userIds } });
+  await Review.deleteMany({ $or: [{ user: { $in: userIds } }, { seller: { $in: sellerIds } }] });
+  await Wishlist.deleteMany({ user: { $in: userIds } }); 
+  await Notification.deleteMany({ user: { $in: userIds } });
   if ((await Order.countDocuments()) === 0) await Counter.deleteOne({ key: ORDER_COUNTER_KEY });
 
   /* ---- catalogue and accounts ---- */

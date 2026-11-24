@@ -13,6 +13,7 @@ import { AppError } from "../utils/AppError";
 import { buildPaginationMeta, escapeRegex, getSkip } from "../utils/pagination";
 import { slugify } from "../utils/slug";
 import { runInTransaction } from "../utils/transaction";
+import { notify, safeNotifyAdmins, sellerStatusNotice } from "./notification.service";
 import { Product } from "../models/Product";
 
 type SellerDocument = HydratedDocument<ISeller>;
@@ -86,6 +87,17 @@ async function generateUniqueSlug(storeName: string, excludeId?: Types.ObjectId)
   return candidate;
 }
 
+/** Tells every admin that an application is waiting. A failed notification never blocks the application. */
+function announceApplication(sellerId: string, storeName: string) {
+  return safeNotifyAdmins({
+    type: "SELLER_APPLICATION",
+    title: "New seller application",
+    message: `${storeName} wants to sell on the marketplace.`,
+    link: "/admin/sellers",
+    dedupeKey: `seller-application:${sellerId}:${Date.now()}`,
+  });
+}
+
 /* ------------------------------ seller-facing ------------------------------ */
 
 /**
@@ -106,6 +118,7 @@ export async function apply(
       ...input,
       slug: await generateUniqueSlug(input.storeName),
     });
+    await announceApplication(seller.id, seller.storeName);
     return toSellerDTO(seller);
   }
 
@@ -131,6 +144,7 @@ export async function apply(
     rejectionReason: undefined,
   });
   await existing.save();
+  await announceApplication(existing.id, existing.storeName);
   return toSellerDTO(existing);
 }
 

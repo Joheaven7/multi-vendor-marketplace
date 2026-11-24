@@ -72,6 +72,14 @@ function SellerOrderCard({
               <p className="text-sm text-muted">
                 {item.quantity} × {formatPrice(item.unitFinalPrice)}
               </p>
+              {sellerOrder.status === "DELIVERED" && (
+                <Link
+                  href={`/product/${item.productSlug}#reviews`}
+                  className="mt-1 inline-block text-sm font-medium text-accent hover:text-accent-hover"
+                >
+                  Review this product
+                </Link>
+              )}
             </div>
             <p className="shrink-0 text-sm font-medium text-ink">{formatPrice(item.lineTotal)}</p>
           </li>

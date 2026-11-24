@@ -1,9 +1,11 @@
 import { Router } from "express";
 import * as controller from "../controllers/admin-operations.controller";
+import * as reviewController from "../controllers/review.controller";
 import { authenticate, authorize } from "../middleware/auth.middleware";
 import { validate } from "../middleware/validate.middleware";
 import { adminOrderListQuerySchema, adminStatusSchema } from "../validators/admin-order.validator";
 import { idParamsSchema } from "../validators/common.validator";
+import { adminReviewQuerySchema, visibilitySchema } from "../validators/review.validator";
 import { dashboardQuerySchema } from "../validators/stats.validator";
 
 const router = Router();
@@ -18,6 +20,14 @@ router.patch(
   "/seller-orders/:id/status",
   validate({ params: idParamsSchema, body: adminStatusSchema }),
   controller.updateStatus,
+);
+
+// Review moderation.
+router.get("/reviews", validate({ query: adminReviewQuerySchema }), reviewController.adminList);
+router.patch(
+  "/reviews/:id/visibility",
+  validate({ params: idParamsSchema, body: visibilitySchema }),
+  reviewController.adminVisibility,
 );
 
 export default router;

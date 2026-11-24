@@ -23,6 +23,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useCurrentUser, useLogout } from "@/features/auth/hooks";
 import { useCart } from "@/features/cart/hooks";
 import { usePublicCategories } from "@/features/products/hooks";
+import { NotificationBell } from "@/features/notifications/components/notification-bell";
 import { publicNav } from "@/lib/site";
 import { CategoriesMenu } from "./categories-menu";
 import { Logo } from "./logo";
@@ -115,6 +116,7 @@ export function SiteHeader() {
           <Link href="/dashboard/wishlist" aria-label="Wishlist" className={iconLink}>
             <Heart className="size-5" />
           </Link>
+          {user && <NotificationBell />}
           <Link href="/cart" aria-label={`Cart, ${cartCount} items`} className={`${iconLink} relative`}>
             <ShoppingBag className="size-5" />
             {cartCount > 0 && (

@@ -6,7 +6,7 @@ import { AppError } from "../utils/AppError";
 import { buildPaginationMeta, escapeRegex, getSkip } from "../utils/pagination";
 import { buildProductDTOs, type ProductDTO, type ProductDocument } from "./product.dto";
 import { changeProductStatus } from "./product.service";
-
+import { notifyProductModeration } from "./notification.service";
 type SellerSummary = { id: string; storeName: string; slug: string; status: string };
 
 async function loadSellers(sellerIds: string[]): Promise<Map<string, SellerSummary>> {
@@ -78,6 +78,8 @@ async function moderate(productId: string, adminId: string, { from, to, reason }
     },
     unset: needsReason ? [] : ["moderationReason"],
   });
+
+  await notifyProductModeration({ id: product.id, name: product.name, seller: product.seller }, from, to, reason);
 
   return getProduct(productId);
 }

@@ -9,6 +9,7 @@ import { buttonVariants } from "@/components/ui/button";
 import { Drawer } from "@/components/ui/drawer";
 import { Dropdown } from "@/components/ui/dropdown";
 import { useCurrentUser, useLogout } from "@/features/auth/hooks";
+import { NotificationBell } from "@/features/notifications/components/notification-bell";
 import { cn } from "@/lib/utils";
 import { Logo } from "./logo";
 import { areaMeta, dashboardNav, type DashboardArea, type NavItem } from "./nav-config";
@@ -111,6 +112,7 @@ export function DashboardShell({ area, children }: { area: DashboardArea; childr
           <span className="font-display text-lg text-ink lg:hidden">{meta.label}</span>
 
           <div className="ml-auto flex items-center gap-1">
+            <NotificationBell />
             <Link href="/" className={buttonVariants({ variant: "ghost", size: "sm" })}>
               <Store className="mr-2 size-4" aria-hidden />
               <span className="hidden sm:inline">View store</span>
