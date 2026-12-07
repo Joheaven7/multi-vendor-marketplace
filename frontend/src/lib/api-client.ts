@@ -19,6 +19,31 @@ type RequestOptions = Omit<RequestInit, "body"> & { body?: unknown };
 const NO_REFRESH_PATHS = new Set(["/auth/login", "/auth/register", "/auth/refresh", "/auth/logout"]);
 
 let refreshPromise: Promise<boolean> | null = null;
+let hasSession = false;
+let sessionExpiredNotified = false;
+
+export const SESSION_EXPIRED_EVENT = "auth:session-expired";
+
+export function markSessionActive() {
+  hasSession = true;
+  sessionExpiredNotified = false;
+}
+
+export function markSessionEnded() {
+  hasSession = false;
+  sessionExpiredNotified = false;
+}
+
+export function wasSessionExpired() {
+  return sessionExpiredNotified;
+}
+
+function notifySessionExpired() {
+  hasSession = false;
+  if (sessionExpiredNotified || typeof window === "undefined") return;
+  sessionExpiredNotified = true;
+  window.dispatchEvent(new CustomEvent(SESSION_EXPIRED_EVENT));
+}
 
 /** Only one refresh runs at a time. Parallel 401s share the same request. */
 function refreshSession(): Promise<boolean> {
@@ -55,8 +80,13 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<T
   let response = await send(path, options);
 
   // Access token expired: refresh once, then retry the original request.
-  if (response.status === 401 && !NO_REFRESH_PATHS.has(path) && (await refreshSession())) {
-    response = await send(path, options);
+  if (response.status === 401 && !NO_REFRESH_PATHS.has(path)) {
+    const refreshed = await refreshSession();
+    if (refreshed) {
+      response = await send(path, options);
+    } else if (hasSession || path !== "/auth/me") {
+      notifySessionExpired();
+    }
   }
 
   let json: unknown = null;
@@ -79,6 +109,12 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<T
       error?.message ?? "Something went wrong",
       error?.details,
     );
+  }
+
+  if (path === "/auth/me" || path === "/auth/login" || path === "/auth/register") {
+    markSessionActive();
+  } else if (path === "/auth/logout") {
+    markSessionEnded();
   }
 
   return payload.data;

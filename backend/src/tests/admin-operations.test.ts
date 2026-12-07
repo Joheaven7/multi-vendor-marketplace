@@ -120,7 +120,8 @@ describe("GET /api/admin/dashboard", () => {
         FAILED: 1,
       },
     });
-    expect(dashboard.people).toEqual({ totalCustomers: 1, newCustomers: 1, activeSellers: 2, newSellers: 3 });
+    // 1 buyer + 1 pending seller applicant (whose user role stays CUSTOMER until approved).
+    expect(dashboard.people).toEqual({ totalCustomers: 2, newCustomers: 2, activeSellers: 2, newSellers: 3 });
     expect(dashboard.queues).toEqual({ sellersAwaitingApproval: 1, productsAwaitingReview: 1, failedPayments: 1 });
     expect(dashboard.ordersByDay.at(-1)).toEqual({ date: addisDayKey(new Date()), orders: 3, amount: 3200 });
     expect(dashboard.ordersByDay).toHaveLength(30);

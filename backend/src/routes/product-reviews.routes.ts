@@ -1,6 +1,7 @@
 import { Router } from "express";
 import * as reviewController from "../controllers/review.controller";
 import { authenticate, authorize } from "../middleware/auth.middleware";
+import { cachePublic } from "../middleware/cache.middleware";
 import { validate } from "../middleware/validate.middleware";
 import { idParamsSchema } from "../validators/common.validator";
 import { slugParamsSchema } from "../validators/public.validator";
@@ -13,6 +14,7 @@ const router = Router();
 // Anyone can read a product's reviews.
 router.get(
   "/:slug/reviews",
+  cachePublic(),
   validate({ params: slugParamsSchema, query: productReviewListQuerySchema }),
   reviewController.listPublic,
 );

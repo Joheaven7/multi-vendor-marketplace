@@ -74,7 +74,7 @@ export function WishlistButton({ productId, productName, variant = "icon", class
       aria-label={label}
       onClick={handleClick}
       className={cn(
-        "flex size-10 items-center justify-center rounded-full border border-line bg-surface/90 text-ink shadow-soft backdrop-blur transition-colors hover:border-accent",
+        "flex size-11 items-center justify-center rounded-full border border-line bg-surface/90 text-ink shadow-soft backdrop-blur transition-colors hover:border-accent",
         saved && "text-danger",
         className,
       )}

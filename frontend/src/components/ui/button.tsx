@@ -10,10 +10,10 @@ const variants = {
 } as const;
 
 const sizes = {
-  sm: "h-9 gap-1.5 px-3 text-sm",
+  sm: "h-11 sm:h-9 gap-1.5 px-3 text-sm",
   md: "h-11 gap-2 px-5 text-sm",
   lg: "h-12 gap-2 px-7 text-base",
-  icon: "size-10",
+  icon: "size-11 sm:size-10",
 } as const;
 
 type VariantProps = {

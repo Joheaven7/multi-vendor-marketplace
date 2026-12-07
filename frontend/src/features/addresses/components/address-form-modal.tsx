@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Alert } from "@/components/ui/alert";
+import { FormErrorSummary } from "@/components/ui/form-error-summary";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
@@ -33,7 +33,7 @@ export function AddressFormModal({ address, onClose, onSaved }: AddressFormModal
     register,
     handleSubmit,
     setError,
-    formState: { errors, isSubmitting },
+    formState: { errors, isSubmitting, submitCount },
   } = useForm<AddressValues>({
     resolver: zodResolver(addressSchema),
     defaultValues: {
@@ -91,7 +91,7 @@ export function AddressFormModal({ address, onClose, onSaved }: AddressFormModal
       }
     >
       <form id="address-form" onSubmit={onSubmit} noValidate className="space-y-5">
-        {formError && <Alert variant="error">{formError}</Alert>}
+        <FormErrorSummary error={formError} errors={errors} submitCount={submitCount} />
 
         <Input
           label="Label (optional)"
@@ -103,6 +103,7 @@ export function AddressFormModal({ address, onClose, onSaved }: AddressFormModal
           <Input
             label="Recipient's full name"
             autoComplete="name"
+            required
             error={errors.fullName?.message}
             {...register("fullName")}
           />
@@ -111,12 +112,13 @@ export function AddressFormModal({ address, onClose, onSaved }: AddressFormModal
             type="tel"
             autoComplete="tel"
             placeholder="0911223344"
+            required
             error={errors.phone?.message}
             {...register("phone")}
           />
         </div>
         <div className="grid gap-5 sm:grid-cols-2">
-          <Select label="Region" error={errors.region?.message} {...register("region")}>
+          <Select label="Region" required error={errors.region?.message} {...register("region")}>
             <option value="">Choose a region</option>
             {ETHIOPIAN_REGIONS.map((region) => (
               <option key={region} value={region}>
@@ -124,7 +126,7 @@ export function AddressFormModal({ address, onClose, onSaved }: AddressFormModal
               </option>
             ))}
           </Select>
-          <Input label="City" autoComplete="address-level2" error={errors.city?.message} {...register("city")} />
+          <Input label="City" autoComplete="address-level2" required error={errors.city?.message} {...register("city")} />
         </div>
         <Input
           label="Subcity / woreda (optional)"

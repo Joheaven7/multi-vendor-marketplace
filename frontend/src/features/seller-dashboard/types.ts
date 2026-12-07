@@ -22,6 +22,7 @@ export type SellerDashboard = {
       optionSummary: string;
       sku: string;
       stock: number;
+      lowStockThreshold?: number;
     }[];
   };
   salesByDay: { date: string; orders: number; amount: number }[];

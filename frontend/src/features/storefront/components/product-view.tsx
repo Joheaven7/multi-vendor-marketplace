@@ -131,7 +131,7 @@ function ProductDetails({ product }: { product: ProductDetail }) {
                           className={cn(
                             "min-h-11 min-w-12 rounded-md border px-4 text-sm transition-colors",
                             selected
-                              ? "border-accent bg-accent-soft font-medium text-accent"
+                              ? "border-accent bg-accent-soft font-medium text-accent-hover"
                               : "border-line-strong bg-surface text-ink hover:border-accent",
                             !available && !selected && "text-subtle line-through",
                           )}

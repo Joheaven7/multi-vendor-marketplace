@@ -91,7 +91,7 @@ export function SellerOverview() {
   const stockHint =
     stockProblems === 0
       ? "All your products are well stocked"
-      : `${catalog.outOfStock} out of stock · ${catalog.lowStock} low (${catalog.lowStockThreshold} or fewer)`;
+      : `${catalog.outOfStock} out of stock · ${catalog.lowStock} running low`;
 
   const reviewCount = catalog.products.PENDING_REVIEW;
 
@@ -244,8 +244,8 @@ export function SellerOverview() {
             <strong className="text-ink">Pending</strong>: the same, for orders that are still open.
           </li>
           <li>
-            <strong className="text-ink">Running low</strong>: variants of published products with{" "}
-            {catalog.lowStockThreshold} units or fewer.
+            <strong className="text-ink">Running low</strong>: variants of published products at or below each
+            product&apos;s own low-stock threshold (default {catalog.lowStockThreshold}).
           </li>
         </ul>
       </details>

@@ -2,7 +2,7 @@ import { cn } from "@/lib/utils";
 
 const variants = {
   neutral: "bg-ink/5 text-ink",
-  accent: "bg-accent-soft text-accent",
+  accent: "bg-accent-soft text-accent-hover",
   success: "bg-success-soft text-success",
   warning: "bg-warning-soft text-warning",
   danger: "bg-danger-soft text-danger",

@@ -66,6 +66,8 @@ const sellerOrderSchema = new Schema<ISellerOrder>(
 
 // A seller's own order list, filtered by status.
 sellerOrderSchema.index({ seller: 1, status: 1, createdAt: -1 });
+// Admin orders list and marketplace stats by status/date.
+sellerOrderSchema.index({ status: 1, createdAt: -1 });
 // A customer's orders, and the seller orders of one parent order.
 sellerOrderSchema.index({ user: 1, createdAt: -1 });
 sellerOrderSchema.index({ order: 1 });

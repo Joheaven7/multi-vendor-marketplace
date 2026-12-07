@@ -5,7 +5,8 @@ import { ShopView } from "@/features/storefront/components/shop-view";
 
 export const metadata: Metadata = {
   title: "Shop",
-  description: "Browse products from independent sellers.",
+  description: "Browse products from approved independent sellers across Ethiopia.",
+  alternates: { canonical: "/shop" },
 };
 
 export default function ShopPage() {

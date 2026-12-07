@@ -8,19 +8,32 @@ type Params = Promise<{ slug: string }>;
 
 export async function generateMetadata({ params }: { params: Params }): Promise<Metadata> {
   const { slug } = await params;
-  const data = await serverGet<{ store: { storeName: string; description?: string; city: string } }>(
-    `/stores/${encodeURIComponent(slug)}`,
-  );
+  const data = await serverGet<{
+    store: { storeName: string; description?: string; city: string; logo?: { url: string } };
+  }>(`/stores/${encodeURIComponent(slug)}`);
 
   if (!data) return { title: "Store" };
 
   const { store } = data;
   const description = store.description ?? `Shop products from ${store.storeName} in ${store.city}.`;
+  const canonical = `/store/${encodeURIComponent(slug)}`;
 
   return {
     title: store.storeName,
     description,
-    openGraph: { title: store.storeName, description },
+    alternates: { canonical },
+    openGraph: {
+      title: store.storeName,
+      description,
+      url: canonical,
+      images: store.logo ? [{ url: store.logo.url }] : undefined,
+    },
+    twitter: {
+      card: store.logo ? "summary_large_image" : "summary",
+      title: store.storeName,
+      description,
+      images: store.logo ? [store.logo.url] : undefined,
+    },
   };
 }
 

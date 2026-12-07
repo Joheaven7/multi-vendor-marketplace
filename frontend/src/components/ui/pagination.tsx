@@ -27,7 +27,7 @@ function getPages(page: number, total: number): (number | "…")[] {
 }
 
 const itemClass =
-  "inline-flex size-10 items-center justify-center rounded-md text-sm font-medium transition-colors";
+  "inline-flex size-11 sm:size-10 items-center justify-center rounded-md text-sm font-medium transition-colors";
 
 export function Pagination({ page, totalPages, onPageChange, className }: PaginationProps) {
   if (totalPages <= 1) return null;

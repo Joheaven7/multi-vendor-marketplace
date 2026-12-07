@@ -17,7 +17,7 @@ export const gridClass = "grid grid-cols-2 gap-x-4 gap-y-8 sm:grid-cols-3 xl:gri
 
 export function ListingSkeleton({ count = 8 }: { count?: number }) {
   return (
-    <div className={gridClass} role="status" aria-label="Loading products">
+    <div className={cn(gridClass, "lg:grid-cols-3")} role="status" aria-label="Loading products">
       {Array.from({ length: count }).map((_, index) => (
         <ProductCardSkeleton key={index} />
       ))}
@@ -38,7 +38,13 @@ export function ListingFallback({ className }: { className?: string }) {
           <Skeleton className="h-4 w-24" />
           <Skeleton className="h-24 w-full" />
         </div>
-        <ListingSkeleton />
+        <div className="min-w-0">
+          <div className="mb-6 flex items-center justify-between border-b border-line pb-4" aria-hidden>
+            <Skeleton className="h-5 w-24" />
+            <Skeleton className="h-10 w-36" />
+          </div>
+          <ListingSkeleton />
+        </div>
       </div>
     </PageContainer>
   );

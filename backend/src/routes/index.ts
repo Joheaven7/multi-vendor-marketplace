@@ -15,6 +15,7 @@ import productReviewsRoutes from "./product-reviews.routes";
 import reviewsRoutes from "./reviews.routes";
 import storesRoutes from "./stores.routes";
 import homeRoutes from "./home.routes";
+import sitemapRoutes from "./sitemap.routes";
 import cartRoutes from "./cart.routes";
 import addressesRoutes from "./addresses.routes";
 import checkoutRoutes from "./checkout.routes";
@@ -42,6 +43,7 @@ router.use("/products", productsRoutes);
 router.use("/products", productReviewsRoutes); // /products/:slug/reviews and the customer's own review
 router.use("/stores", storesRoutes);
 router.use("/home", homeRoutes);
+router.use("/sitemap", sitemapRoutes);
 
 // Shopping (customers and sellers)
 router.use("/cart", cartRoutes);

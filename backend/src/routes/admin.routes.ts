@@ -3,6 +3,7 @@ import * as adminBrands from "../controllers/brand.controller";
 import * as adminCategories from "../controllers/category.controller";
 import * as adminProducts from "../controllers/admin-products.controller";
 import * as adminSellers from "../controllers/admin-sellers.controller";
+import * as adminUsers from "../controllers/admin-users.controller";
 import { authenticate, authorize } from "../middleware/auth.middleware";
 import { validate } from "../middleware/validate.middleware";
 import {
@@ -14,11 +15,18 @@ import {
 import { idParamsSchema } from "../validators/common.validator";
 import { adminProductListQuerySchema } from "../validators/product.validator";
 import { adminSellerListQuerySchema, reasonSchema } from "../validators/seller.validator";
+import { adminUserListQuerySchema } from "../validators/admin-user.validator";
 
 const router = Router();
 
 // Every admin route requires a signed-in ADMIN.
 router.use(authenticate, authorize("ADMIN"));
+
+/* ---------------------------------- users ---------------------------------- */
+
+router.get("/users", validate({ query: adminUserListQuerySchema }), adminUsers.listUsers);
+router.patch("/users/:id/suspend", validate({ params: idParamsSchema }), adminUsers.suspendUser);
+router.patch("/users/:id/reactivate", validate({ params: idParamsSchema }), adminUsers.reactivateUser);
 
 /* --------------------------------- sellers --------------------------------- */
 

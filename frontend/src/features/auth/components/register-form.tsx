@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Alert } from "@/components/ui/alert";
+import { FormErrorSummary } from "@/components/ui/form-error-summary";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { PasswordInput } from "@/components/ui/password-input";
@@ -24,7 +24,7 @@ export function RegisterForm() {
     register,
     handleSubmit,
     setError,
-    formState: { errors, isSubmitting },
+    formState: { errors, isSubmitting, submitCount },
   } = useForm<RegisterValues>({ resolver: zodResolver(registerSchema) });
 
   const onSubmit = handleSubmit(async (values) => {
@@ -47,10 +47,11 @@ export function RegisterForm() {
       <p className="mt-2 text-sm text-muted">Shop from independent sellers in one checkout.</p>
 
       <form onSubmit={onSubmit} noValidate className="mt-8 space-y-5">
-        {formError && <Alert variant="error">{formError}</Alert>}
+        <FormErrorSummary error={formError} errors={errors} submitCount={submitCount} />
         <Input
           label="Full name"
           autoComplete="name"
+          required
           error={errors.name?.message}
           {...register("name")}
         />
@@ -59,6 +60,7 @@ export function RegisterForm() {
           type="email"
           autoComplete="email"
           placeholder="you@example.com"
+          required
           error={errors.email?.message}
           {...register("email")}
         />
@@ -74,12 +76,14 @@ export function RegisterForm() {
           label="Password"
           autoComplete="new-password"
           hint="At least 8 characters, with a letter and a number."
+          required
           error={errors.password?.message}
           {...register("password")}
         />
         <PasswordInput
           label="Confirm password"
           autoComplete="new-password"
+          required
           error={errors.confirmPassword?.message}
           {...register("confirmPassword")}
         />

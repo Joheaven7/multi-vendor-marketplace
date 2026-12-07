@@ -59,9 +59,7 @@ export async function getSellerDashboard(sellerId: string, query: DashboardQuery
     earnedInPeriodRows,
     pendingRows,
     productRows,
-    lowCount,
-    outCount,
-    lowVariants,
+    lowStockSummary,
   ] = await Promise.all([
     SellerOrder.aggregate<{ _id: OrderStatus; count: number }>([
       { $match: { seller, status: { $in: OPEN_STATUSES } } },
@@ -127,15 +125,58 @@ export async function getSellerDashboard(sellerId: string, query: DashboardQuery
       { $match: { seller, deletedAt: null } },
       { $group: { _id: "$status", count: { $sum: 1 } } },
     ]),
-    ProductVariant.countDocuments({ ...lowStockScope, stock: { $gt: 0, $lte: LOW_STOCK_THRESHOLD } }),
-    ProductVariant.countDocuments({ ...lowStockScope, stock: 0 }),
-    ProductVariant.find({ ...lowStockScope, stock: { $lte: LOW_STOCK_THRESHOLD } })
-      .sort({ stock: 1, _id: 1 })
-      .limit(5),
+    ProductVariant.aggregate<{
+      counts: { lowStock: number; outOfStock: number }[];
+      items: {
+        _id: Types.ObjectId;
+        productName: string;
+        optionValues: { name: string; value: string }[];
+        sku: string;
+        stock: number;
+        lowStockThreshold: number;
+      }[];
+    }>([
+      { $match: lowStockScope },
+      { $lookup: { from: Product.collection.name, localField: "product", foreignField: "_id", as: "productDoc" } },
+      { $unwind: "$productDoc" },
+      {
+        $addFields: {
+          threshold: { $ifNull: ["$productDoc.lowStockThreshold", LOW_STOCK_THRESHOLD] },
+        },
+      },
+      { $match: { $expr: { $lte: ["$stock", "$threshold"] } } },
+      { $sort: { stock: 1, _id: 1 } },
+      {
+        $facet: {
+          counts: [
+            {
+              $group: {
+                _id: null,
+                outOfStock: { $sum: { $cond: [{ $eq: ["$stock", 0] }, 1, 0] } },
+                lowStock: { $sum: { $cond: [{ $gt: ["$stock", 0] }, 1, 0] } },
+              },
+            },
+          ],
+          items: [
+            { $limit: 5 },
+            {
+              $project: {
+                productName: "$productDoc.name",
+                optionValues: 1,
+                sku: 1,
+                stock: 1,
+                lowStockThreshold: "$threshold",
+              },
+            },
+          ],
+        },
+      },
+    ]),
   ]);
 
-  const lowProducts = await Product.find({ _id: { $in: lowVariants.map((variant) => variant.product) } }).select("name");
-  const productNames = new Map(lowProducts.map((product) => [product.id, product.name]));
+  const lowCount = lowStockSummary[0]?.counts[0]?.lowStock ?? 0;
+  const outCount = lowStockSummary[0]?.counts[0]?.outOfStock ?? 0;
+  const lowVariants = lowStockSummary[0]?.items ?? [];
 
   const open = countBy(openRows, OPEN_STATUSES);
   const byDay = new Map(dayRows.map((row) => [row._id, row]));
@@ -163,11 +204,12 @@ export async function getSellerDashboard(sellerId: string, query: DashboardQuery
       outOfStock: outCount,
       lowStockThreshold: LOW_STOCK_THRESHOLD,
       lowStockItems: lowVariants.map((variant) => ({
-        variantId: variant.id,
-        productName: productNames.get(variant.product.toString()) ?? "Product",
+        variantId: variant._id.toString(),
+        productName: variant.productName,
         optionSummary: variant.optionValues.map((option) => option.value).join(" / "),
         sku: variant.sku,
         stock: variant.stock,
+        lowStockThreshold: variant.lowStockThreshold,
       })),
     },
     salesByDay: keys.map((date) => ({

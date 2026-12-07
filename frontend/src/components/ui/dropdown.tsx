@@ -93,7 +93,9 @@ export function Dropdown({ trigger, items, label, align = "right", triggerClassN
           triggerClassName,
         )}
       >
-        {trigger}
+        <span aria-hidden="true" className="inline-flex items-center">
+          {trigger}
+        </span>
       </button>
 
       <AnimatePresence>

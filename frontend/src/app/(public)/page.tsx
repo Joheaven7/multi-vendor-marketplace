@@ -9,6 +9,7 @@ export const metadata: Metadata = {
   title: { absolute: "Marketplace · Curated goods from independent sellers" },
   description:
     "Shop shoes, bags, electronics and home goods from approved independent sellers across Ethiopia. One cart, one checkout.",
+  alternates: { canonical: "/" },
 };
 
 export default function HomePage() {

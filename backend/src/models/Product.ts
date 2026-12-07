@@ -112,8 +112,10 @@ const productSchema = new Schema<IProduct>(
 // Seller's own product list.
 productSchema.index({ seller: 1, deletedAt: 1, status: 1, createdAt: -1 });
 
-// Storefront: filtering by category and price.
+// Storefront: filtering by category, seller, brand and price.
 productSchema.index({ status: 1, isSellerActive: 1, deletedAt: 1, category: 1, minFinalPrice: 1 });
+productSchema.index({ status: 1, isSellerActive: 1, deletedAt: 1, seller: 1, createdAt: -1 });
+productSchema.index({ status: 1, isSellerActive: 1, deletedAt: 1, brand: 1 });
 // Storefront: the three other sort orders.
 productSchema.index({ status: 1, isSellerActive: 1, deletedAt: 1, createdAt: -1 });
 productSchema.index({ status: 1, isSellerActive: 1, deletedAt: 1, soldCount: -1 });

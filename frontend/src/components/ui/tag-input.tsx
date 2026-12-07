@@ -60,7 +60,7 @@ export function TagInput({
         {values.map((value) => (
           <span
             key={value}
-            className="inline-flex items-center gap-1 rounded-sm bg-accent-soft px-2 py-1 text-sm text-accent"
+            className="inline-flex items-center gap-1 rounded-sm bg-accent-soft px-2 py-1 text-sm text-accent-hover"
           >
             {value}
             {!disabled && (

@@ -30,11 +30,13 @@ function ProductRow({
   href,
   linkLabel,
   products,
+  priority = false,
 }: {
   title: string;
   href: string;
   linkLabel?: string;
   products: ProductCardData[];
+  priority?: boolean;
 }) {
   if (products.length === 0) return null;
 
@@ -43,7 +45,7 @@ function ProductRow({
       <SectionHeading title={title} href={href} linkLabel={linkLabel} />
       <div className="mt-8 grid grid-cols-2 gap-x-4 gap-y-8 lg:grid-cols-4">
         {products.slice(0, 4).map((product) => (
-          <ProductCard key={product.id} product={product} />
+          <ProductCard key={product.id} product={product} priority={priority} />
         ))}
       </div>
     </section>
@@ -124,7 +126,7 @@ export async function HomeSections() {
     <>
       {home.categories.length > 0 && <CategoryTiles categories={home.categories} />}
 
-      <ProductRow title="New arrivals" href="/shop?sort=newest" products={home.newArrivals} />
+      <ProductRow title="New arrivals" href="/shop?sort=newest" products={home.newArrivals} priority />
       <ProductRow title="On sale" href="/shop?discount=1" products={home.deals} />
       <ProductRow title="Popular right now" href="/shop?sort=popular" products={home.popular} />
 

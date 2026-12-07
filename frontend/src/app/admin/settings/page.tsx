@@ -3,6 +3,7 @@ import { PageHeader } from "@/components/ui/page-header";
 import { SettingsForm } from "@/features/admin-settings/components/settings-form";
 
 export const metadata: Metadata = { title: "Settings" };
+export const instant = false;
 
 export default function AdminSettingsPage() {
   return (

@@ -7,6 +7,8 @@ import { adminOrderListQuerySchema, adminStatusSchema } from "../validators/admi
 import { idParamsSchema } from "../validators/common.validator";
 import { adminReviewQuerySchema, visibilitySchema } from "../validators/review.validator";
 import { dashboardQuerySchema } from "../validators/stats.validator";
+import * as commissionController from "../controllers/admin-commissions.controller";
+import { adminCommissionQuerySchema } from "../validators/finance.validator";
 
 const router = Router();
 
@@ -29,5 +31,8 @@ router.patch(
   validate({ params: idParamsSchema, body: visibilitySchema }),
   reviewController.adminVisibility,
 );
+
+// Every commission record, with totals.
+router.get("/commissions", validate({ query: adminCommissionQuerySchema }), commissionController.list);
 
 export default router;

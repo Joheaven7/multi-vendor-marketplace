@@ -1,4 +1,5 @@
 export type Role = "CUSTOMER" | "SELLER" | "ADMIN";
+export type UserStatus = "ACTIVE" | "SUSPENDED";
 
 export type User = {
   id: string;
@@ -6,7 +7,7 @@ export type User = {
   email: string;
   phone?: string;
   role: Role;
-  status: "ACTIVE" | "SUSPENDED";
+  status: UserStatus;
   avatar?: string;
   createdAt: string;
 };

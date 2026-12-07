@@ -3,7 +3,7 @@
 import { useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ApiError } from "@/lib/api-client";
+import { ApiError, markSessionActive, markSessionEnded } from "@/lib/api-client";
 import { authApi } from "./api";
 import type { User } from "./types";
 import { getHomePath, safeNextPath } from "./utils";
@@ -31,7 +31,12 @@ export function useLogin() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: authApi.login,
-    onSuccess: ({ user }) => queryClient.setQueryData(authKeys.me, user),
+    onMutate: () => queryClient.cancelQueries({ queryKey: authKeys.me }),
+    onSuccess: async ({ user }) => {
+      await queryClient.cancelQueries({ queryKey: authKeys.me });
+      markSessionActive();
+      queryClient.setQueryData(authKeys.me, user);
+    },
   });
 }
 
@@ -39,7 +44,12 @@ export function useRegister() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: authApi.register,
-    onSuccess: ({ user }) => queryClient.setQueryData(authKeys.me, user),
+    onMutate: () => queryClient.cancelQueries({ queryKey: authKeys.me }),
+    onSuccess: async ({ user }) => {
+      await queryClient.cancelQueries({ queryKey: authKeys.me });
+      markSessionActive();
+      queryClient.setQueryData(authKeys.me, user);
+    },
   });
 }
 
@@ -47,8 +57,12 @@ export function useRegister() {
 export function useLogout() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: () => authApi.logout(),
+    mutationFn: () => {
+      markSessionEnded();
+      return authApi.logout();
+    },
     onSettled: () => {
+      markSessionEnded();
       queryClient.clear();
       queryClient.setQueryData(authKeys.me, null);
     },
@@ -69,6 +83,7 @@ export function useChangePassword() {
   return useMutation({
     mutationFn: authApi.changePassword,
     onSuccess: () => {
+      markSessionEnded();
       queryClient.clear();
       queryClient.setQueryData(authKeys.me, null);
     },

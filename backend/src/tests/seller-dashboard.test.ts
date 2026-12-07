@@ -2,6 +2,7 @@ import request from "supertest";
 import { describe, expect, it } from "vitest";
 import { LOW_STOCK_THRESHOLD } from "../constants/stock";
 import { Commission } from "../models/Commission";
+import { Product } from "../models/Product";
 import { ProductVariant } from "../models/ProductVariant";
 import { SellerOrder } from "../models/SellerOrder";
 import { transitionSellerOrder } from "../services/orders/order.service";
@@ -215,6 +216,22 @@ describe("GET /api/seller/dashboard", () => {
     await ProductVariant.updateMany({}, { stock: LOW_STOCK_THRESHOLD + 1 });
     const calm = (await seller.get("/api/seller/dashboard").expect(200)).body.data.dashboard.catalog;
     expect(calm).toMatchObject({ lowStock: 0, outOfStock: 0, lowStockItems: [] });
+
+    // Each product uses its own lowStockThreshold: a product with threshold 10 at stock 8 counts as low,
+    // while a product with threshold 2 at stock 3 does not.
+    await Product.updateOne({ _id: c.shoe._id }, { lowStockThreshold: 2 });
+    await Product.updateOne({ _id: belt._id }, { lowStockThreshold: 10 });
+    await ProductVariant.updateOne({ _id: c.shoeVariant._id }, { stock: 3 });
+    await ProductVariant.updateOne({ _id: beltVariant._id }, { stock: 8 });
+
+    const custom = (await seller.get("/api/seller/dashboard").expect(200)).body.data.dashboard.catalog;
+    expect(custom).toMatchObject({ lowStock: 1, outOfStock: 0 });
+    expect(custom.lowStockItems).toHaveLength(1);
+    expect(custom.lowStockItems[0]).toMatchObject({
+      productName: "Sold Out Belt",
+      stock: 8,
+      lowStockThreshold: 10,
+    });
   });
 });
 

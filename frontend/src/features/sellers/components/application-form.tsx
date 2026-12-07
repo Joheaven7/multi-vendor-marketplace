@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Alert } from "@/components/ui/alert";
+import { FormErrorSummary } from "@/components/ui/form-error-summary";
 import { Button } from "@/components/ui/button";
 import { Input, Textarea } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
@@ -48,7 +48,7 @@ export function ApplicationForm({ initial }: { initial?: Seller }) {
     register,
     handleSubmit,
     setError,
-    formState: { errors, isSubmitting },
+    formState: { errors, isSubmitting, submitCount },
   } = useForm<ApplicationValues>({
     resolver: zodResolver(applicationSchema),
     defaultValues: {
@@ -90,12 +90,13 @@ export function ApplicationForm({ initial }: { initial?: Seller }) {
 
   return (
     <form onSubmit={onSubmit} noValidate className="space-y-10">
-      {formError && <Alert variant="error">{formError}</Alert>}
+      <FormErrorSummary error={formError} errors={errors} submitCount={submitCount} />
 
       <FormSection title="Your store">
         <Input
           label="Store name"
           hint="Shown to customers on your storefront."
+          required
           error={errors.storeName?.message}
           {...register("storeName")}
         />
@@ -112,6 +113,7 @@ export function ApplicationForm({ initial }: { initial?: Seller }) {
         <div className="grid gap-5 sm:grid-cols-2">
           <Input
             label="Business name"
+            required
             error={errors.businessName?.message}
             {...register("businessName")}
           />
@@ -119,6 +121,7 @@ export function ApplicationForm({ initial }: { initial?: Seller }) {
             label="Business phone"
             type="tel"
             placeholder="0911223344"
+            required
             error={errors.phone?.message}
             {...register("phone")}
           />
@@ -135,7 +138,7 @@ export function ApplicationForm({ initial }: { initial?: Seller }) {
 
       <FormSection title="Location">
         <div className="grid gap-5 sm:grid-cols-2">
-          <Select label="Region" error={errors.address?.region?.message} {...register("address.region")}>
+          <Select label="Region" required error={errors.address?.region?.message} {...register("address.region")}>
             <option value="">Choose a region</option>
             {REGIONS.map((region) => (
               <option key={region} value={region}>
@@ -143,7 +146,7 @@ export function ApplicationForm({ initial }: { initial?: Seller }) {
               </option>
             ))}
           </Select>
-          <Input label="City" error={errors.address?.city?.message} {...register("address.city")} />
+          <Input label="City" required error={errors.address?.city?.message} {...register("address.city")} />
           <Input
             label="Subcity / woreda (optional)"
             error={errors.address?.subcity?.message}

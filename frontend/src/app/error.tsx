@@ -13,9 +13,14 @@ export default function GlobalError({ reset }: { error: Error & { digest?: strin
           message="An unexpected error stopped this page from loading. You can try again, or go back to the shop."
           onRetry={reset}
         />
-        <Link href="/" className={buttonVariants({ variant: "ghost", className: "mt-4" })}>
-          Go to the homepage
-        </Link>
+        <div className="mt-4 flex flex-wrap justify-center gap-3">
+          <Link href="/shop" className={buttonVariants({ variant: "outline" })}>
+            Browse the shop
+          </Link>
+          <Link href="/" className={buttonVariants({ variant: "ghost" })}>
+            Go to the homepage
+          </Link>
+        </div>
       </div>
     </main>
   );

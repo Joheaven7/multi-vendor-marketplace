@@ -76,7 +76,7 @@ export function SiteHeader() {
 
   return (
     <header className="sticky top-0 z-40 border-b border-line bg-canvas/90 backdrop-blur">
-      <div className="mx-auto flex h-16 max-w-7xl items-center gap-2 px-4 sm:px-6 lg:gap-8 lg:px-8">
+      <div className="mx-auto flex h-16 max-w-7xl items-center gap-1.5 px-3 sm:gap-2 sm:px-6 lg:gap-8 lg:px-8">
         <button
           type="button"
           aria-label="Open menu"
@@ -113,7 +113,7 @@ export function SiteHeader() {
           >
             {searchOpen ? <X className="size-5" /> : <Search className="size-5" />}
           </button>
-          <Link href="/dashboard/wishlist" aria-label="Wishlist" className={iconLink}>
+          <Link href="/dashboard/wishlist" aria-label="Wishlist" className={`${iconLink} hidden sm:inline-flex`}>
             <Heart className="size-5" />
           </Link>
           {user && <NotificationBell />}
@@ -132,7 +132,7 @@ export function SiteHeader() {
             <Dropdown
               label="Account menu"
               items={dropdownItems}
-              trigger={<Avatar name={user.name} src={user.avatar} size="sm" />}
+              trigger={<Avatar name={user.name} src={user.avatar} size="sm" decorative />}
             />
           ) : (
             <Link href="/login" aria-label="Sign in" className={iconLink}>
@@ -198,6 +198,9 @@ export function SiteHeader() {
                   {link.label}
                 </Link>
               ))}
+              <Link href="/dashboard/wishlist" onClick={closeMenu} className={mobileLinkClass}>
+                Wishlist
+              </Link>
               <button
                 type="button"
                 onClick={() => {

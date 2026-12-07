@@ -1,4 +1,4 @@
-import { Types } from "mongoose";
+import { Types, type HydratedDocument } from "mongoose";
 import { Address } from "../models/Address";
 import { Brand } from "../models/Brand";
 import { Cart } from "../models/Cart";
@@ -13,7 +13,7 @@ import { OrderItem } from "../models/OrderItem";
 import { Payment } from "../models/Payment";
 import { Product } from "../models/Product";
 import { ProductVariant } from "../models/ProductVariant";
-import { Seller } from "../models/Seller";
+import { Seller, type ISeller } from "../models/Seller";
 import { SellerOrder } from "../models/SellerOrder";
 import { User, type Role } from "../models/User";
 import { ORDER_COUNTER_KEY } from "../services/orders/order-number";
@@ -95,7 +95,7 @@ export async function seedDemoData(): Promise<SeedCounts> {
 
   /* --------------------------------- sellers -------------------------------- */
   const admin = await User.findOne({ role: "ADMIN" }).select("_id");
-  const sellers = new Map<string, Awaited<ReturnType<typeof Seller.create>>>();
+  const sellers = new Map<string, HydratedDocument<ISeller>>();
 
   for (const def of DEMO_SELLERS) {
     const owner = await ensureUser(def.owner.name, def.owner.email, def.status === "ACTIVE" ? "SELLER" : "CUSTOMER");

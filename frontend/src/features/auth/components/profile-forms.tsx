@@ -4,7 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Alert } from "@/components/ui/alert";
+import { FormErrorSummary } from "@/components/ui/form-error-summary";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { PasswordInput } from "@/components/ui/password-input";
@@ -74,10 +74,15 @@ export function ProfileForms() {
           Profile
         </h2>
         <form onSubmit={onSaveProfile} noValidate className="mt-6 space-y-5">
-          {profileError && <Alert variant="error">{profileError}</Alert>}
+          <FormErrorSummary
+            error={profileError}
+            errors={profileForm.formState.errors}
+            submitCount={profileForm.formState.submitCount}
+          />
           <Input
             label="Full name"
             autoComplete="name"
+            required
             error={profileForm.formState.errors.name?.message}
             {...profileForm.register("name")}
           />
@@ -106,10 +111,15 @@ export function ProfileForms() {
         </h2>
         <p className="mt-1 text-sm text-muted">You will be signed out on all devices afterwards.</p>
         <form onSubmit={onChangePassword} noValidate className="mt-6 space-y-5">
-          {passwordError && <Alert variant="error">{passwordError}</Alert>}
+          <FormErrorSummary
+            error={passwordError}
+            errors={passwordForm.formState.errors}
+            submitCount={passwordForm.formState.submitCount}
+          />
           <PasswordInput
             label="Current password"
             autoComplete="current-password"
+            required
             error={passwordForm.formState.errors.currentPassword?.message}
             {...passwordForm.register("currentPassword")}
           />
@@ -117,12 +127,14 @@ export function ProfileForms() {
             label="New password"
             autoComplete="new-password"
             hint="At least 8 characters, with a letter and a number."
+            required
             error={passwordForm.formState.errors.newPassword?.message}
             {...passwordForm.register("newPassword")}
           />
           <PasswordInput
             label="Confirm new password"
             autoComplete="new-password"
+            required
             error={passwordForm.formState.errors.confirmPassword?.message}
             {...passwordForm.register("confirmPassword")}
           />

@@ -15,7 +15,9 @@ async function placed(method: "MOCK_CARD" | "CASH_ON_DELIVERY") {
   const c = await readyToPay();
   await payNow(c.agent, payBody(c, { method })).expect(201);
 
-  const [a, b] = await SellerOrder.find().sort({ orderNumber: 1 });
+  const [a, b] = await SellerOrder.find({ seller: { $in: [c.a.seller._id, c.b.seller._id] } }).sort({
+    orderNumber: 1,
+  });
   const sellerA = await loginAs(c.a.user.email);
   const sellerB = await loginAs(c.b.user.email);
   return { c, a, b, sellerA, sellerB };

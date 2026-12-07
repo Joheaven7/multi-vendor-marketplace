@@ -1,7 +1,7 @@
 "use client";
 
 import { useId, useState } from "react";
-import { Alert } from "@/components/ui/alert";
+import { FormErrorSummary } from "@/components/ui/form-error-summary";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { toast } from "@/store/toast-store";
@@ -26,10 +26,12 @@ export function ReviewForm({ productId, existing, onDone }: ReviewFormProps) {
   const [title, setTitle] = useState(existing?.title ?? "");
   const [comment, setComment] = useState(existing?.comment ?? "");
   const [error, setError] = useState<string | null>(null);
+  const [submitCount, setSubmitCount] = useState(0);
 
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
     setError(null);
+    setSubmitCount((c) => c + 1);
 
     if (rating < 1) {
       setError("Choose a rating from 1 to 5 stars.");
@@ -51,11 +53,7 @@ export function ReviewForm({ productId, existing, onDone }: ReviewFormProps) {
 
   return (
     <form onSubmit={submit} noValidate className="space-y-5">
-      {error && (
-        <Alert variant="error" role="alert">
-          {error}
-        </Alert>
-      )}
+      <FormErrorSummary error={error} submitCount={submitCount} />
 
       <div>
         <p className="mb-1 text-sm font-medium text-ink">Your rating</p>

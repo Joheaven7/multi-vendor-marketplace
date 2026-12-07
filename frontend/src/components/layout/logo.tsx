@@ -6,7 +6,7 @@ export function Logo({ className, href = "/" }: { className?: string; href?: str
   return (
     <Link
       href={href}
-      className={cn("font-display text-xl uppercase tracking-[0.2em] text-ink", className)}
+      className={cn("font-display text-base uppercase tracking-[0.14em] text-ink sm:text-xl sm:tracking-[0.2em]", className)}
     >
       {siteConfig.name}
     </Link>

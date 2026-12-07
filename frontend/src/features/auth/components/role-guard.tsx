@@ -8,7 +8,7 @@ import { buttonVariants } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ErrorState } from "@/components/ui/error-state";
 import { LoadingState } from "@/components/ui/skeleton";
-import { ApiError } from "@/lib/api-client";
+import { ApiError, wasSessionExpired } from "@/lib/api-client";
 import { useCurrentUser } from "../hooks";
 import type { Role } from "../types";
 import { getHomePath } from "../utils";
@@ -31,7 +31,9 @@ function RoleGuardContent({ roles, area, children }: RoleGuardProps) {
   const signedOut = !isLoading && user === null;
 
   useEffect(() => {
-    if (signedOut) router.replace(`/login?next=${encodeURIComponent(pathname)}`);
+    if (!signedOut) return;
+    const prefix = wasSessionExpired() ? "expired=1&" : "";
+    router.replace(`/login?${prefix}next=${encodeURIComponent(pathname)}`);
   }, [signedOut, pathname, router]);
 
   if (isLoading || signedOut) {

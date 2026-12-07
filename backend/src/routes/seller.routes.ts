@@ -2,6 +2,8 @@ import { Router } from "express";
 import * as inventoryController from "../controllers/inventory.controller";
 import * as reviewController from "../controllers/review.controller";
 import * as sellerDashboardController from "../controllers/seller-dashboard.controller";
+import * as sellerAnalyticsController from "../controllers/seller-analytics.controller";
+import * as sellerProfileController from "../controllers/seller-profile.controller";
 import * as sellerOrderController from "../controllers/seller-order.controller";
 import * as productController from "../controllers/seller-product.controller";
 import { authenticate, authorize } from "../middleware/auth.middleware";
@@ -18,6 +20,7 @@ import {
 } from "../validators/product.validator";
 import { replySchema, sellerReviewQuerySchema } from "../validators/review.validator";
 import { dashboardQuerySchema, earningsQuerySchema } from "../validators/stats.validator";
+import { sellerSettingsSchema, storeProfileSchema } from "../validators/finance.validator";
 
 const router = Router();
 
@@ -71,5 +74,16 @@ router.put(
   validate({ params: idParamsSchema, body: replySchema }),
   reviewController.sellerReply,
 );
+
+// The public store profile (name and description; the link stays the same).
+router.get("/store", sellerProfileController.getStore);
+router.put("/store", validate({ body: storeProfileSchema }), sellerProfileController.updateStore);
+
+// Private business and contact details.
+router.get("/settings", sellerProfileController.getSettings);
+router.put("/settings", validate({ body: sellerSettingsSchema }), sellerProfileController.updateSettings);
+
+// Sales over a period, and each product's performance.
+router.get("/analytics", validate({ query: dashboardQuerySchema }), sellerAnalyticsController.analytics);
 
 export default router;

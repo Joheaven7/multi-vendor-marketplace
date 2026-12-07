@@ -6,6 +6,7 @@ import { useSearchParams } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Alert } from "@/components/ui/alert";
+import { FormErrorSummary } from "@/components/ui/form-error-summary";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { PasswordInput } from "@/components/ui/password-input";
@@ -14,7 +15,9 @@ import { useLogin, useRedirectIfAuthenticated } from "../hooks";
 import { loginSchema, type LoginValues } from "../schemas";
 
 export function LoginForm() {
-  const next = useSearchParams().get("next");
+  const searchParams = useSearchParams();
+  const next = searchParams.get("next");
+  const expired = searchParams.get("expired") === "1";
   useRedirectIfAuthenticated(next);
 
   const login = useLogin();
@@ -24,7 +27,7 @@ export function LoginForm() {
     register,
     handleSubmit,
     setError,
-    formState: { errors, isSubmitting },
+    formState: { errors, isSubmitting, submitCount },
   } = useForm<LoginValues>({ resolver: zodResolver(loginSchema) });
 
   const onSubmit = handleSubmit(async (values) => {
@@ -43,18 +46,23 @@ export function LoginForm() {
       <p className="mt-2 text-sm text-muted">Sign in to your account.</p>
 
       <form onSubmit={onSubmit} noValidate className="mt-8 space-y-5">
-        {formError && <Alert variant="error">{formError}</Alert>}
+        {expired && !formError && (
+          <Alert variant="info">Your session ended. Sign in to continue.</Alert>
+        )}
+        <FormErrorSummary error={formError} errors={errors} submitCount={submitCount} />
         <Input
           label="Email"
           type="email"
           autoComplete="email"
           placeholder="you@example.com"
+          required
           error={errors.email?.message}
           {...register("email")}
         />
         <PasswordInput
           label="Password"
           autoComplete="current-password"
+          required
           error={errors.password?.message}
           {...register("password")}
         />

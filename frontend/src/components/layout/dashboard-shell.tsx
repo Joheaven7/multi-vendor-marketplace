@@ -47,7 +47,7 @@ function NavLinks({ items, tone, onNavigate }: NavLinksProps) {
                   ? "bg-white/10 text-white"
                   : "text-white/65 hover:bg-white/5 hover:text-white"
                 : active
-                  ? "bg-accent-soft text-accent"
+                  ? "bg-accent-soft text-accent-hover"
                   : "text-muted hover:bg-ink/5 hover:text-ink",
             )}
           >
@@ -77,6 +77,12 @@ export function DashboardShell({ area, children }: { area: DashboardArea; childr
 
   return (
     <div data-area={area} className="flex min-h-dvh bg-canvas">
+      <a
+        href="#main"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[60] focus:rounded-md focus:bg-ink focus:px-4 focus:py-2 focus:text-sm focus:text-white"
+      >
+        Skip to content
+      </a>
       <aside
         className={cn(
           "sticky top-0 hidden h-dvh w-64 shrink-0 flex-col border-r lg:flex",
@@ -119,10 +125,10 @@ export function DashboardShell({ area, children }: { area: DashboardArea; childr
               <span className="sm:hidden">Store</span>
             </Link>
             <Dropdown
-              label="Account menu"
+              label={user?.name ? `${user.name}, account menu` : "Account menu"}
               trigger={
                 <span className="flex items-center gap-2">
-                  <Avatar name={user?.name ?? "Account"} src={user?.avatar} size="sm" />
+                  <Avatar name={user?.name ?? "Account"} src={user?.avatar} size="sm" decorative />
                   <span className="hidden max-w-32 truncate text-sm font-medium sm:inline">
                     {user?.name}
                   </span>
@@ -143,7 +149,7 @@ export function DashboardShell({ area, children }: { area: DashboardArea; childr
           </div>
         </header>
 
-        <main className={cn("mx-auto w-full flex-1 px-4 py-8 sm:px-6 lg:px-8 lg:py-10", meta.maxWidth)}>
+        <main id="main" className={cn("mx-auto w-full flex-1 px-4 py-8 sm:px-6 lg:px-8 lg:py-10", meta.maxWidth)}>
           {children}
         </main>
       </div>

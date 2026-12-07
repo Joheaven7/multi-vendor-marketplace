@@ -236,6 +236,16 @@ async function transition(
         { session },
       );
     }
+
+    const notice = sellerStatusNotice(from, to, reason);
+    await notify(
+      {
+        user: seller.user,
+        ...notice,
+        dedupeKey: `seller-${to.toLowerCase()}:${seller.id}:${Date.now()}`,
+      },
+      session,
+    );
   });
 
   return getSellerForAdmin(sellerId);
